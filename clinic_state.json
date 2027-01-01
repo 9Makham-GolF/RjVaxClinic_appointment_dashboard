@@ -1,6 +1,6 @@
 {
   "version": "3.7.2",
-  "updatedAt": "2027-01-02T02:21:07+07:00",
+  "updatedAt": "2027-01-02T02:23:06+07:00",
   "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี",
   "balanceMode": "max_2",
   "adhocOpenDates": [],
@@ -15,6 +15,12 @@
   "modifiedHolidays": [],
   "deletedHolidays": [],
   "holidayLogs": [
+    {
+      "timestamp": "2027-01-02T02:23:06+07:00",
+      "actor": "admin",
+      "action": "CHANGE_PASSWORD",
+      "detail": "เปลี่ยนรหัสผ่านผู้ดูแลระบบ (Admin)"
+    },
     {
       "timestamp": "2027-01-02T02:21:07+07:00",
       "actor": "admin",
