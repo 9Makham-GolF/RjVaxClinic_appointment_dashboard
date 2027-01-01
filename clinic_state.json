@@ -1,17 +1,45 @@
 {
   "version": "3.7.2",
-  "updatedAt": "2027-01-01T15:00:00+07:00",
+  "updatedAt": "2027-01-01T18:59:16+07:00",
   "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี",
   "balanceMode": "max_2",
   "adhocOpenDates": [],
+  "syncedHolidays": [],
+  "lastHolidaySync": null,
   "customAddedHolidays": [],
   "modifiedHolidays": [],
   "deletedHolidays": [],
-  "holidayLogs": [],
+  "holidayLogs": [
+    {
+      "timestamp": "2027-01-01T18:59:16+07:00",
+      "actor": "admin",
+      "action": "ENABLE_2FA",
+      "detail": "เปิดใช้งาน 2FA (Authenticator TOTP)"
+    },
+    {
+      "timestamp": "2027-01-01T18:58:26+07:00",
+      "actor": "admin",
+      "action": "ADD_PASSKEY",
+      "detail": "ลงทะเบียน Passkey / Biometrics: อุปกรณ์ Admin (Passkey / Biometrics)"
+    },
+    {
+      "timestamp": "2027-01-01T18:55:41+07:00",
+      "actor": "system",
+      "action": "AUTO_SYNC_HOLIDAYS",
+      "detail": "อัปเดตวันหยุดราชการและวันหยุดพิเศษล่วงหน้า (2027-2029) รวม 62 วัน"
+    }
+  ],
   "adminAuth": {
     "username": "admin",
     "passwordHash": "ab7ac7538d39134ea0e5ad4456fb1475223ce29d3968a1d876ca6f2a843b3dfc",
-    "totpEnabled": false,
-    "totpSecretBase32": "JBSWY3DPEHPK3PXP"
+    "totpEnabled": true,
+    "totpSecretBase32": "GIQD37OZ3GFKMDV5IBL6GMW5DAITZ6IK",
+    "passkeys": [
+      {
+        "id": "eS7DAKNEyDnVsuH5syBwsg",
+        "label": "อุปกรณ์ Admin (Passkey / Biometrics)",
+        "createdAt": "2027-01-01T18:58:26+07:00"
+      }
+    ]
   }
 }
