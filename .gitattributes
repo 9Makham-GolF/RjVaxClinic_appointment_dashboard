@@ -1,0 +1,4 @@
+# Exclude static web shell/asset files from GitHub Linguist language bar so primary Rust codebase is reflected cleanly
+crates/web/styles.css linguist-detectable=false
+crates/web/index.html linguist-detectable=false
+crates/web/public/*.js linguist-detectable=false

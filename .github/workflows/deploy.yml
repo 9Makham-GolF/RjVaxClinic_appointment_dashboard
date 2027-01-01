@@ -59,10 +59,12 @@ jobs:
       - name: Install Trunk
         uses: jetli/trunk-action@v0.5.0
 
-      - name: Download Sarabun TTF fonts for Thai E-Ink rendering
+      - name: Download Sarabun TTF fonts for crisp Thai E-Ink rendering
         run: |
           mkdir -p crates/eink-gen/fonts
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/sarabun/Sarabun-Bold.ttf" -o crates/eink-gen/fonts/Sarabun-Bold.ttf
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/sarabun/Sarabun-SemiBold.ttf" -o crates/eink-gen/fonts/Sarabun-SemiBold.ttf
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/sarabun/Sarabun-Medium.ttf" -o crates/eink-gen/fonts/Sarabun-Medium.ttf
           curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/sarabun/Sarabun-Regular.ttf" -o crates/eink-gen/fonts/Sarabun-Regular.ttf
 
       - name: Generate daily E-Ink BMP (400x300 3-color Sarabun Thai)

@@ -1,4 +1,4 @@
-use crate::storage::{load_gh_token, save_gh_token, touch_admin_session};
+use crate::storage::{load_gh_token, touch_admin_session};
 use crate::sync::{trigger_eink_rebuild_workflow, DEFAULT_GH_OWNER, DEFAULT_GH_REPO};
 use chrono::NaiveDate;
 use leptos::*;
@@ -24,7 +24,6 @@ pub fn EinkView(
 ) -> impl IntoView {
     let (cache_bust, set_cache_bust) = create_signal(js_sys::Date::now() as u64);
     let (img_error, set_img_error) = create_signal(false);
-    let (gh_token, set_gh_token) = create_signal(load_gh_token());
     let (triggering, set_triggering) = create_signal(false);
 
     let expected_info = move || {
@@ -48,8 +47,14 @@ pub fn EinkView(
 
     let force_update_eink = move |_| {
         touch_admin_session();
-        let token = gh_token.get();
-        save_gh_token(&token);
+        let token = load_gh_token();
+        if token.trim().is_empty() {
+            on_toast.call(
+                "กรุณากรอก GitHub Token ในแท็บ \"ตั้งค่า & ความปลอดภัย\" ก่อนสั่งเปลี่ยนหน้าจอ"
+                    .to_string(),
+            );
+            return;
+        }
         set_triggering.set(true);
         spawn_local(async move {
             match trigger_eink_rebuild_workflow(&token, DEFAULT_GH_OWNER, DEFAULT_GH_REPO).await {
@@ -123,29 +128,18 @@ pub fn EinkView(
                 <div>
                     <h2 class="card-title" style="margin: 0 0 2px;">"บังคับเปลี่ยนหน้าจอ E-Ink (Force Update)"</h2>
                     <div class="muted">
-                        "ใช้กรณีที่จอ E-Ink ยังไม่เปลี่ยนเป็นวันทำการปัจจุบัน หรือเพิ่งแก้ไขวันหยุด/วันเปิดเฉพาะกิจ"
+                        "ใช้กรณีที่จอ E-Ink ยังไม่เปลี่ยนเป็นวันทำการปัจจุบัน หรือเพิ่งแก้ไขวันหยุด/วันเปิดเฉพาะกิจ (ใช้ GitHub Token จากแท็บ ตั้งค่า & ความปลอดภัย)"
                     </div>
                 </div>
                 <div class="spacer"></div>
-                {move || (!is_admin.get()).then(|| view! {
-                    <button class="btn btn-soft btn-sm" on:click=move |_| on_open_admin.call(())>
-                        "ปลดล็อก Admin เพื่อสั่งเปลี่ยนหน้าจอ"
-                    </button>
-                })}
-            </div>
-
-            {move || is_admin.get().then(|| view! {
-                <div style="margin-top: 14px;">
-                    <div class="controls-row">
-                        <div class="field" style="flex: 1;">
-                            <label>"GitHub Fine-Grained PAT (ต้องมีสิทธิ์ Actions: Read and write)"</label>
-                            <input
-                                type="password"
-                                placeholder="github_pat_..."
-                                prop:value=gh_token
-                                on:input=move |ev| set_gh_token.set(event_target_value(&ev))
-                            />
-                        </div>
+                {move || if !is_admin.get() {
+                    view! {
+                        <button class="btn btn-soft btn-sm" on:click=move |_| on_open_admin.call(())>
+                            "ปลดล็อก Admin เพื่อสั่งเปลี่ยนหน้าจอ"
+                        </button>
+                    }.into_view()
+                } else {
+                    view! {
                         <button
                             class="btn btn-primary"
                             disabled=move || triggering.get()
@@ -153,11 +147,14 @@ pub fn EinkView(
                         >
                             {move || if triggering.get() { "กำลังส่งคำสั่ง..." } else { "บังคับเปลี่ยนหน้าจอ E-Ink ทันที" }}
                         </button>
-                    </div>
-                    <p class="muted" style="margin: 10px 0 0;">
-                        "หมายเหตุ: หลังกดปุ่ม ระบบบน GitHub จะสร้างภาพ daily_note.bmp ใหม่ภายใน ~1–2 นาที หากบอร์ด ESP32-S3 กำลังอยู่ในโหมด Deep Sleep ให้ยกจอออกจากแท่นแม่เหล็กแล้วประกบกลับเข้าไปใหม่ (หรือกดปุ่ม RST) เพื่อปลุกบอร์ดให้ดึงภาพล่าสุดทันที"
-                    </p>
-                </div>
+                    }.into_view()
+                }}
+            </div>
+
+            {move || is_admin.get().then(|| view! {
+                <p class="muted" style="margin: 10px 0 0;">
+                    "หมายเหตุ: หลังกดปุ่ม ระบบบน GitHub จะสร้างภาพ daily_note.bmp ใหม่ภายใน ~1–2 นาที หากบอร์ด ESP32-S3 กำลังอยู่ในโหมด Deep Sleep ให้ยกจอออกจากแท่นแม่เหล็กแล้วประกบกลับเข้าไปใหม่ (หรือกดปุ่ม RST) เพื่อปลุกบอร์ดให้ดึงภาพล่าสุดทันที"
+                </p>
             })}
         </div>
     }
