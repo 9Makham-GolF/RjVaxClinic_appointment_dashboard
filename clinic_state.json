@@ -1,17 +1,60 @@
 {
-  "version": "3.7.0",
-  "updatedAt": "2027-01-01T15:00:00+07:00",
+  "version": "3.5.0",
+  "updatedAt": "2027-01-01T17:56:28+07:00",
   "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี",
   "balanceMode": "max_2",
   "adhocOpenDates": [],
-  "customAddedHolidays": [],
+  "customAddedHolidays": [
+    {
+      "date": "2026-12-16",
+      "name": "พระราชพิธีถวายพระเพลิงพระบรมราชชนนีพันปีหลวง"
+    }
+  ],
   "modifiedHolidays": [],
   "deletedHolidays": [],
-  "holidayLogs": [],
+  "holidayLogs": [
+    {
+      "timestamp": "2027-01-01T17:56:28+07:00",
+      "actor": "admin",
+      "action": "ENABLE_2FA",
+      "detail": "เปิดใช้งาน 2FA (Authenticator TOTP)"
+    },
+    {
+      "timestamp": "2027-01-01T16:59:15+07:00",
+      "actor": "admin",
+      "action": "REMOVE_ADHOC",
+      "detail": "ยกเลิกวันเปิดเฉพาะกิจ 2026-12-16"
+    },
+    {
+      "timestamp": "2027-01-01T16:59:00+07:00",
+      "actor": "admin",
+      "action": "ADD_ADHOC",
+      "detail": "เปิดให้บริการเฉพาะกิจ 2026-12-16"
+    },
+    {
+      "timestamp": "2027-01-01T16:58:38+07:00",
+      "actor": "admin",
+      "action": "ADD_HOLIDAY",
+      "detail": "เพิ่มวันหยุด 2026-12-16: พระราชพิธีถวายพระเพลิงพระบรมราชชนนีพันปีหลวง"
+    },
+    {
+      "timestamp": "2027-01-01T16:57:32+07:00",
+      "actor": "admin",
+      "action": "REMOVE_ADHOC",
+      "detail": "ยกเลิกวันเปิดเฉพาะกิจ 2026-12-16"
+    },
+    {
+      "timestamp": "2027-01-01T16:57:09+07:00",
+      "actor": "admin",
+      "action": "ADD_ADHOC",
+      "detail": "เปิดให้บริการเฉพาะกิจ 2026-12-16"
+    }
+  ],
   "adminAuth": {
     "username": "admin",
     "passwordHash": "ab7ac7538d39134ea0e5ad4456fb1475223ce29d3968a1d876ca6f2a843b3dfc",
-    "totpEnabled": false,
-    "totpSecretBase32": "JBSWY3DPEHPK3PXP"
+    "totpEnabled": true,
+    "totpSecretBase32": "COE4YKKMOKFQCXSBDKA4NYSRVMQCBUV3",
+    "passkeys": []
   }
 }
