@@ -3,7 +3,8 @@ use crate::storage::{
     touch_admin_session,
 };
 use crate::sync::{
-    auto_sync_if_configured, push_state_to_github, DEFAULT_GH_OWNER, DEFAULT_GH_REPO,
+    auto_sync_if_configured, fetch_remote_state, push_state_to_github, DEFAULT_GH_OWNER,
+    DEFAULT_GH_REPO,
 };
 use crate::webauthn::{
     build_totp_uri, generate_random_totp_secret, is_webauthn_supported, register_admin_passkey,
@@ -36,6 +37,7 @@ pub fn SettingsView(
 ) -> impl IntoView {
     let (gh_token, set_gh_token) = create_signal(load_gh_token());
     let (syncing, set_syncing) = create_signal(false);
+    let (pulling, set_pulling) = create_signal(false);
     let (new_pw, set_new_pw) = create_signal(String::new());
 
     // Passkey & Biometrics enrollment signals
@@ -51,6 +53,21 @@ pub fn SettingsView(
             copy_text(&raw);
             on_toast.call("คัดลอกข้อมูลสำรอง clinic_state.json แล้ว".to_string());
         }
+    };
+
+    let pull_from_github = move |_| {
+        set_pulling.set(true);
+        spawn_local(async move {
+            match fetch_remote_state().await {
+                Some(remote) => {
+                    save_state(&remote);
+                    set_state.set(remote);
+                    on_toast.call("ดึงรายการอุปกรณ์และข้อมูลล่าสุดจาก GitHub แล้ว".to_string());
+                }
+                None => on_toast.call("ไม่สามารถดึงข้อมูลล่าสุดจาก GitHub ได้ในขณะนี้".to_string()),
+            }
+            set_pulling.set(false);
+        });
     };
 
     let push_github = move |_| {
@@ -113,11 +130,18 @@ pub fn SettingsView(
         set_passkey_busy.set(true);
         spawn_local(async move {
             match register_admin_passkey(&username, &existing).await {
-                Ok(cred_id) => {
+                Ok(reg) => {
                     let mut synced_state = None;
                     let mut err_opt = None;
                     set_state.update(|s| {
-                        match s.add_passkey(cred_id, &label, now_iso_bkk()) {
+                        match s.add_passkey_with_key(
+                            reg.id,
+                            &label,
+                            reg.public_key_spki,
+                            reg.alg,
+                            &reg.device_info,
+                            now_iso_bkk(),
+                        ) {
                             Ok(()) => {
                                 save_state(s);
                                 synced_state = Some(s.clone());
@@ -129,7 +153,7 @@ pub fn SettingsView(
                         on_toast.call(e);
                     } else {
                         set_passkey_label.set(String::new());
-                        on_toast.call("ลงทะเบียน Passkey / Biometrics สำเร็จแล้ว".to_string());
+                        on_toast.call("ลงทะเบียนอุปกรณ์และ Public Key สำเร็จแล้ว".to_string());
                         if let Some(s) = synced_state {
                             auto_sync_if_configured(s, on_toast);
                         }
@@ -232,36 +256,51 @@ pub fn SettingsView(
                     </select>
                 </div>
                 <button class="btn" on:click=export_json>"คัดลอกไฟล์สำรอง (JSON Backup)"</button>
+                <button class="btn btn-soft" disabled=move || pulling.get() on:click=pull_from_github>
+                    {move || if pulling.get() { "กำลังดึงข้อมูล..." } else { "ดึงข้อมูลล่าสุดจาก GitHub" }}
+                </button>
             </div>
             <p class="muted" style="margin-top: 10px; margin-bottom: 0;">
-                "ระบบสำรองข้อมูลอัตโนมัติในโฟลเดอร์ backups/ บน GitHub ทุกสัปดาห์ และแยกไฟล์ข้อมูลคลินิกออกจากโค้ดโปรแกรม ทำให้การอัปเดตเวอร์ชันใหม่จะไม่ทับวันหยุด Passkey หรือ 2FA ที่ตั้งค่าไว้"
+                "ระบบสำรองข้อมูลอัตโนมัติในโฟลเดอร์ backups/ บน GitHub ทุกสัปดาห์ และแยกไฟล์ข้อมูลคลินิกออกจากโค้ดโปรแกรม ทำให้การอัปเดตเวอร์ชันใหม่จะไม่ทับวันหยุด อุปกรณ์ Admin หรือ 2FA ที่ตั้งค่าไว้"
             </p>
             {move || (!is_admin.get()).then(|| view! {
                 <p class="muted" style="margin-top: 8px; margin-bottom: 0;">
-                    "ปลดล็อกสิทธิ์ผู้ดูแลระบบเพื่อเปลี่ยนค่าเริ่มต้น ลงทะเบียน Passkey / Biometrics ตั้งค่า 2FA หรือเปิด Auto-Sync"
+                    "ปลดล็อกสิทธิ์ผู้ดูแลระบบเพื่อจัดการอุปกรณ์ Admin ลงทะเบียน Passkey / Biometrics ตั้งค่า 2FA หรือเปิด Auto-Sync"
                 </p>
             })}
         </div>
 
         {move || is_admin.get().then(|| view! {
-            // Passkey & Biometrics Management Card
+            // Admin Device Management + Passkey & Biometrics Card
             <div class="card">
-                <div class="controls-row" style="align-items: center; margin-bottom: 6px;">
-                    <h2 class="card-title" style="margin: 0;">"เข้าสู่ระบบด้วย Passkey & Biometrics"</h2>
+                <div class="controls-row" style="align-items: center; margin-bottom: 8px;">
+                    <div>
+                        <h2 class="card-title" style="margin: 0 0 2px;">"จัดการอุปกรณ์ผู้ดูแลระบบ (Admin Devices & Passkey)"</h2>
+                        <div class="muted">
+                            {move || {
+                                let list = state.get().admin_auth.passkeys;
+                                let active = list.iter().filter(|p| p.enabled).count();
+                                format!("อุปกรณ์ที่เปิดใช้งานอยู่ {} จากทั้งหมด {} รายการ (ตรวจสอบลายเซ็นดิจิทัล Public Key ทุกครั้ง)", active, list.len())
+                            }}
+                        </div>
+                    </div>
                     <div class="spacer"></div>
-                    {if is_webauthn_supported() {
-                        view! { <span class="badge badge-ok">"รองรับ Face ID / Touch ID / Windows Hello / สแกนนิ้ว"</span> }.into_view()
-                    } else {
-                        view! { <span class="badge badge-shift">"เบราว์เซอร์นี้ยังไม่รองรับ WebAuthn"</span> }.into_view()
-                    }}
+                    <button
+                        class="btn btn-sm btn-soft"
+                        disabled=move || pulling.get()
+                        on:click=pull_from_github
+                    >
+                        {move || if pulling.get() { "กำลังซิงค์..." } else { "ซิงค์รายการอุปกรณ์จาก GitHub" }}
+                    </button>
                 </div>
-                <p class="muted" style="margin-top: 0;">
-                    "ลงทะเบียนอุปกรณ์นี้เพื่อปลดล็อกสิทธิ์ Admin ด้วยการสแกนนิ้ว สแกนใบหน้า หรือ Passkey ได้ทันทีโดยไม่ต้องพิมพ์รหัสผ่าน"
+
+                <p class="muted" style="margin-top: 4px; margin-bottom: 12px;">
+                    "เฉพาะอุปกรณ์ที่มีกุญแจส่วนตัว (Private Key) ตรงกับ Public Key ที่ลงทะเบียนและมีสถานะ \"เปิดใช้งาน\" เท่านั้นจึงจะเข้าสู่ระบบได้ หากระงับหรือถอนสิทธิ์ อุปกรณ์นั้นจะถูกบล็อกทันทีทุกเครื่อง (หมายเหตุ: หากใช้ Passkey ที่ผูกกับบัญชี Google/Apple เดียวกัน ระบบจะแชร์เฉพาะระหว่างอุปกรณ์ในบัญชีของคุณเองเท่านั้น)"
                 </p>
 
                 <div class="controls-row" style="margin-bottom: 14px;">
                     <div class="field" style="flex: 1;">
-                        <label>"ชื่ออุปกรณ์ (ไม่บังคับ)"</label>
+                        <label>"ชื่ออุปกรณ์ที่ต้องการอนุญาต"</label>
                         <input
                             type="text"
                             maxlength="60"
@@ -278,7 +317,7 @@ pub fn SettingsView(
                         {move || if passkey_busy.get() {
                             "กำลังรอการยืนยันจากอุปกรณ์..."
                         } else {
-                            "+ ลงทะเบียน Passkey / สแกนนิ้ว / ใบหน้า"
+                            "+ ลงทะเบียนอุปกรณ์นี้ (Passkey / Biometrics)"
                         }}
                     </button>
                 </div>
@@ -287,9 +326,10 @@ pub fn SettingsView(
                     <table>
                         <thead>
                             <tr>
-                                <th>"ชื่ออุปกรณ์"</th>
-                                <th>"วันที่ลงทะเบียน"</th>
-                                <th style="text-align:right;">"จัดการ"</th>
+                                <th>"อุปกรณ์ / ความปลอดภัย"</th>
+                                <th>"สถานะ"</th>
+                                <th>"ลงทะเบียน / ใช้งานล่าสุด"</th>
+                                <th style="text-align:right;">"จัดการสิทธิ์"</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -298,35 +338,94 @@ pub fn SettingsView(
                                 if list.is_empty() {
                                     view! {
                                         <tr>
-                                            <td colspan="3" class="muted" style="text-align:center; padding: 12px;">
-                                                "ยังไม่ได้ลงทะเบียน Passkey / Biometrics"
+                                            <td colspan="4" class="muted" style="text-align:center; padding: 14px;">
+                                                "ยังไม่ได้ลงทะเบียนอุปกรณ์ Admin (Passkey / Biometrics)"
                                             </td>
                                         </tr>
                                     }.into_view()
                                 } else {
                                     list.into_iter().map(|pk| {
-                                        let pk_id = pk.id.clone();
+                                        let pk_id_toggle = pk.id.clone();
+                                        let pk_id_del = pk.id.clone();
+                                        let enabled = pk.enabled;
+                                        let has_spki = !pk.public_key_spki.is_empty();
+                                        let dev_info = if pk.device_info.is_empty() {
+                                            "ไม่ระบุระบบปฏิบัติการ".to_string()
+                                        } else {
+                                            pk.device_info.clone()
+                                        };
+                                        let last_used = pk
+                                            .last_used_at
+                                            .clone()
+                                            .unwrap_or_else(|| "ยังไม่เคยใช้เข้าสู่ระบบ".to_string());
                                         view! {
                                             <tr>
-                                                <td class="date-main">{pk.label}</td>
-                                                <td class="date-iso">{pk.created_at}</td>
-                                                <td style="text-align:right;">
+                                                <td>
+                                                    <div class="date-main">{pk.label}</div>
+                                                    <div class="muted" style="font-size: 12px;">
+                                                        {dev_info}
+                                                        {" • "}
+                                                        {if has_spki {
+                                                            "ตรวจลายเซ็น Public Key"
+                                                        } else {
+                                                            "รุ่นเก่า (แนะนำลบแล้วลงทะเบียนใหม่)"
+                                                        }}
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    {if enabled {
+                                                        view! { <span class="badge badge-ok">"เปิดใช้งาน"</span> }.into_view()
+                                                    } else {
+                                                        view! { <span class="badge badge-shift">"ระงับสิทธิ์"</span> }.into_view()
+                                                    }}
+                                                </td>
+                                                <td class="date-iso" style="font-size: 12px;">
+                                                    <div>{"ลงทะเบียน: "}{pk.created_at}</div>
+                                                    <div class="muted">{"ล่าสุด: "}{last_used}</div>
+                                                </td>
+                                                <td style="text-align:right; white-space: nowrap;">
+                                                    <button
+                                                        class="btn btn-sm"
+                                                        style="margin-right: 6px;"
+                                                        on:click=move |_| {
+                                                            touch_admin_session();
+                                                            let mut synced_state = None;
+                                                            let mut toggled = None;
+                                                            set_state.update(|st| {
+                                                                toggled = st.toggle_passkey_enabled(&pk_id_toggle, now_iso_bkk());
+                                                                save_state(st);
+                                                                synced_state = Some(st.clone());
+                                                            });
+                                                            if let Some(is_on) = toggled {
+                                                                on_toast.call(if is_on {
+                                                                    "เปิดสิทธิ์อุปกรณ์แล้ว".to_string()
+                                                                } else {
+                                                                    "ระงับสิทธิ์อุปกรณ์แล้ว".to_string()
+                                                                });
+                                                            }
+                                                            if let Some(st) = synced_state {
+                                                                auto_sync_if_configured(st, on_toast);
+                                                            }
+                                                        }
+                                                    >
+                                                        {if enabled { "ระงับ" } else { "เปิดใช้" }}
+                                                    </button>
                                                     <button
                                                         class="btn btn-sm btn-danger"
                                                         on:click=move |_| {
                                                             touch_admin_session();
                                                             let mut synced_state = None;
                                                             set_state.update(|st| {
-                                                                st.remove_passkey(&pk_id, now_iso_bkk());
+                                                                st.remove_passkey(&pk_id_del, now_iso_bkk());
                                                                 save_state(st);
                                                                 synced_state = Some(st.clone());
                                                             });
-                                                            on_toast.call("ลบ Passkey ออกแล้ว".to_string());
+                                                            on_toast.call("ถอนสิทธิ์อุปกรณ์ออกแล้ว".to_string());
                                                             if let Some(st) = synced_state {
                                                                 auto_sync_if_configured(st, on_toast);
                                                             }
                                                         }
-                                                    >"ลบ"</button>
+                                                    >"ถอนสิทธิ์"</button>
                                                 </td>
                                             </tr>
                                         }
@@ -433,7 +532,7 @@ pub fn SettingsView(
             <div class="card">
                 <h2 class="card-title">"Auto-Sync ข้ามอุปกรณ์ทั้งหมดอัตโนมัติ (Admin)"</h2>
                 <p class="muted" style="margin-top: 0;">
-                    "ทุกอุปกรณ์ (คอมพิวเตอร์และมือถือ) จะดึงข้อมูลล่าสุดจาก GitHub อัตโนมัติทันทีที่เปิดแอปและทุก 60 วินาที เมื่อกรอก GitHub Fine-Grained PAT ด้านล่างครั้งเดียว ระบบจะจำไว้ในเครื่องนี้ (ไม่หายเมื่อออกจากระบบหรือปิดแอป) และซิงค์ทุกการแก้ไขวันหยุด Passkey หรือ 2FA ข้ามอุปกรณ์ให้อัตโนมัติ"
+                    "ทุกอุปกรณ์ (คอมพิวเตอร์และมือถือ) จะดึงข้อมูลล่าสุดจาก GitHub อัตโนมัติทันทีที่เปิดแอปและทุก 60 วินาที เมื่อกรอก GitHub Fine-Grained PAT ด้านล่างครั้งเดียว ระบบจะจำไว้ในเครื่องนี้ (ไม่หายเมื่อออกจากระบบหรือปิดแอป) และซิงค์ทุกการแก้ไขวันหยุด รายการอุปกรณ์ Admin หรือ 2FA ข้ามอุปกรณ์ให้อัตโนมัติ"
                 </p>
                 <div class="controls-row">
                     <div class="field" style="flex: 1;">

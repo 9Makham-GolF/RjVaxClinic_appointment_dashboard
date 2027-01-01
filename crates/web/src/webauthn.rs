@@ -1,7 +1,28 @@
 use js_sys::{Array, Function, Promise, Reflect};
 use qrcode::{Color, QrCode};
+use serde::{Deserialize, Serialize};
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RegisteredPasskey {
+    pub id: String,
+    #[serde(default)]
+    pub public_key_spki: String,
+    #[serde(default)]
+    pub alg: i32,
+    #[serde(default)]
+    pub device_info: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AllowedPasskey {
+    pub id: String,
+    pub public_key_spki: String,
+    pub alg: i32,
+}
 
 fn helper_obj() -> Result<JsValue, String> {
     let win = web_sys::window().ok_or("ไม่พบ window object")?;
@@ -61,7 +82,7 @@ pub fn generate_random_totp_secret() -> String {
 pub async fn register_admin_passkey(
     username: &str,
     existing_ids: &[String],
-) -> Result<String, String> {
+) -> Result<RegisteredPasskey, String> {
     let obj = helper_obj()?;
     let fn_val = Reflect::get(&obj, &JsValue::from_str("registerPasskey"))
         .map_err(|_| "ไม่พบฟังก์ชัน registerPasskey")?;
@@ -82,13 +103,18 @@ pub async fn register_admin_passkey(
         .map_err(|_| "ไม่สามารถเริ่มลงทะเบียน Passkey ได้")?;
 
     let cred_val = JsFuture::from(promise).await.map_err(extract_js_error)?;
-    cred_val
+    let raw = cred_val
         .as_string()
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| "ไม่ได้รับ Credential ID จากอุปกรณ์".to_string())
+        .ok_or_else(|| "ไม่ได้รับข้อมูล Passkey จากอุปกรณ์".to_string())?;
+
+    serde_json::from_str::<RegisteredPasskey>(&raw)
+        .map_err(|_| "แปลงข้อมูล Public Key ของ Passkey ไม่สำเร็จ".to_string())
 }
 
-pub async fn authenticate_admin_passkey(allowed_ids: &[String]) -> Result<String, String> {
+pub async fn authenticate_admin_passkey(
+    allowed_creds: &[AllowedPasskey],
+) -> Result<String, String> {
     let obj = helper_obj()?;
     let fn_val = Reflect::get(&obj, &JsValue::from_str("authenticatePasskey"))
         .map_err(|_| "ไม่พบฟังก์ชัน authenticatePasskey")?;
@@ -96,7 +122,7 @@ pub async fn authenticate_admin_passkey(allowed_ids: &[String]) -> Result<String
         .dyn_into()
         .map_err(|_| "ฟังก์ชัน authenticatePasskey ไม่ถูกต้อง")?;
 
-    let allowed_json = serde_json::to_string(allowed_ids).unwrap_or_else(|_| "[]".to_string());
+    let allowed_json = serde_json::to_string(allowed_creds).unwrap_or_else(|_| "[]".to_string());
     let args = Array::new();
     args.push(&JsValue::from_str(&allowed_json));
 

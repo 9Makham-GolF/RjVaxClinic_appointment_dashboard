@@ -10,6 +10,10 @@ pub const MAX_ADHOC_DATES: usize = 200;
 pub const MAX_AUDIT_LOGS: usize = 200;
 pub const MAX_PASSKEYS: usize = 10;
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct CustomHoliday {
@@ -39,6 +43,16 @@ pub struct PasskeyCredential {
     pub id: String,
     pub label: String,
     pub created_at: String,
+    #[serde(default)]
+    pub public_key_spki: String,
+    #[serde(default)]
+    pub alg: i32,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub device_info: String,
+    #[serde(default)]
+    pub last_used_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -94,7 +108,7 @@ pub struct ClinicState {
 impl Default for ClinicState {
     fn default() -> Self {
         Self {
-            version: "4.0.1".to_string(),
+            version: "4.1.0".to_string(),
             updated_at: "2027-01-01T15:00:00+07:00".to_string(),
             clinic: DEFAULT_CLINIC_NAME.to_string(),
             balance_mode: "max_2".to_string(),
@@ -234,10 +248,13 @@ impl ClinicState {
         }
     }
 
-    pub fn add_passkey(
+    pub fn add_passkey_with_key(
         &mut self,
         id: String,
         label: &str,
+        public_key_spki: String,
+        alg: i32,
+        device_info: &str,
         timestamp: String,
     ) -> Result<(), &'static str> {
         let clean_id = id.trim().to_string();
@@ -245,34 +262,87 @@ impl ClinicState {
             return Err("รหัส Passkey ไม่ถูกต้อง");
         }
         if self.admin_auth.passkeys.len() >= MAX_PASSKEYS {
-            return Err("ลงทะเบียน Passkey ครบจำนวนสูงสุดแล้ว (10 รายการ)");
+            return Err("ลงทะเบียนอุปกรณ์ครบจำนวนสูงสุดแล้ว (10 เครื่อง)");
         }
         let clean_label = sanitize_label(label, 60).unwrap_or_else(|_| "อุปกรณ์ Admin".to_string());
+        let clean_device = sanitize_label(device_info, 60).unwrap_or_default();
+        let clean_spki = public_key_spki.trim().chars().take(1024).collect();
         self.admin_auth.passkeys.retain(|p| p.id != clean_id);
         self.admin_auth.passkeys.push(PasskeyCredential {
             id: clean_id,
             label: clean_label.clone(),
             created_at: timestamp.clone(),
+            public_key_spki: clean_spki,
+            alg,
+            enabled: true,
+            device_info: clean_device,
+            last_used_at: None,
         });
         self.push_log(
             timestamp,
             "admin",
             "ADD_PASSKEY",
-            format!("ลงทะเบียน Passkey / Biometrics: {clean_label}"),
+            format!("ลงทะเบียนอุปกรณ์ Admin (Passkey): {clean_label}"),
         );
         Ok(())
     }
 
-    pub fn remove_passkey(&mut self, id: &str, timestamp: String) {
-        let before = self.admin_auth.passkeys.len();
-        self.admin_auth.passkeys.retain(|p| p.id != id);
-        if self.admin_auth.passkeys.len() != before {
+    pub fn toggle_passkey_enabled(&mut self, id: &str, timestamp: String) -> Option<bool> {
+        let mut new_state = None;
+        let mut label = String::new();
+        for pk in &mut self.admin_auth.passkeys {
+            if pk.id == id {
+                pk.enabled = !pk.enabled;
+                new_state = Some(pk.enabled);
+                label = pk.label.clone();
+                break;
+            }
+        }
+        if let Some(enabled) = new_state {
+            let status_txt = if enabled {
+                format!("เปิดสิทธิ์เข้าสู่ระบบอุปกรณ์: {label}")
+            } else {
+                format!("ระงับสิทธิ์เข้าสู่ระบบอุปกรณ์: {label}")
+            };
+            self.push_log(timestamp, "admin", "TOGGLE_PASSKEY", status_txt);
+        }
+        new_state
+    }
+
+    pub fn record_passkey_login(&mut self, id: &str, timestamp: String) {
+        let mut label = None;
+        for pk in &mut self.admin_auth.passkeys {
+            if pk.id == id {
+                pk.last_used_at = Some(timestamp.clone());
+                label = Some(pk.label.clone());
+                break;
+            }
+        }
+        if let Some(lbl) = label {
             self.push_log(
                 timestamp,
                 "admin",
-                "REMOVE_PASSKEY",
-                "ลบ Passkey / Biometrics ออกจากระบบ".to_string(),
+                "LOGIN_PASSKEY",
+                format!("เข้าสู่ระบบ Admin ด้วย Passkey: {lbl}"),
             );
+        }
+    }
+
+    pub fn remove_passkey(&mut self, id: &str, timestamp: String) {
+        let removed_label = self
+            .admin_auth
+            .passkeys
+            .iter()
+            .find(|p| p.id == id)
+            .map(|p| p.label.clone());
+        let before = self.admin_auth.passkeys.len();
+        self.admin_auth.passkeys.retain(|p| p.id != id);
+        if self.admin_auth.passkeys.len() != before {
+            let detail = match removed_label {
+                Some(lbl) => format!("ถอนสิทธิ์อุปกรณ์ Admin (Passkey): {lbl}"),
+                None => "ถอนสิทธิ์อุปกรณ์ Admin (Passkey)".to_string(),
+            };
+            self.push_log(timestamp, "admin", "REMOVE_PASSKEY", detail);
         }
     }
 }

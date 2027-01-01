@@ -8,4 +8,8 @@ crates/esp32-eink/.embuild
 .env
 *.pem
 *.key
+*.zip
+*.bak
+*.swp
 .DS_Store
+Thumbs.db

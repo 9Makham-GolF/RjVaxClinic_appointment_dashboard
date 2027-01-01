@@ -1,8 +1,22 @@
-# นโยบายความปลอดภัย (RJ.VaxClinic v3.3.0)
+# นโยบายความปลอดภัยไซเบอร์ (RJ.VaxClinic v4.1.0)
 
-- **100% Rust Memory-Safe (`#![forbid(unsafe_code)]`)** ในฝั่ง Core, Web WASM และ E-Ink Generator
-- **Strict CSP** จำกัดแหล่งที่มาของสคริปต์และปลายทาง API (`'self'` + `https://api.github.com`)
-- **Double-Salted SHA-256** + Constant-Time Compare + Persistent Rate Limiting (`localStorage`)
-- **RFC 6238 TOTP** พร้อม Replay Protection และ Auto-Lock สิทธิ์ Admin อัตโนมัติใน 15 นาที
-- **GitHub Fine-Grained PAT** เก็บใน `sessionStorage` เท่านั้น (หายทันทีเมื่อปิดแท็บ)
-- **ESP32-S3 Rust Firmware** บังคับ HTTPS + ตรวจ Root CA Bundle + ตรวจสอบขนาด/Header ของไฟล์ BMP ก่อนเขียนลงจอ
+## 1. ความปลอดภัยระดับโค้ดและหน่วยความจำ
+- **Rust Memory-Safe (`#![forbid(unsafe_code)]`)** บังคับใช้ใน `rjvax-core`, `rjvax-eink-gen` และ `rjvax-holiday-sync`
+- ตรวจสอบคุณภาพและความปลอดภัยอัตโนมัติใน CI ด้วย `cargo test` และ `cargo clippy -- -D warnings` ก่อนดีพลอยทุกครั้ง
+- ตรวจสอบรูปแบบวันที่ (`YYYY-MM-DD`), ตัดอักขระควบคุม (Control Characters) และจำกัดขนาดข้อมูลทุกช่องรับค่าใน `rjvax-core`
+
+## 2. การยืนยันตัวตนและจัดการอุปกรณ์ผู้ดูแลระบบ (Admin)
+- **WebAuthn Level 2 (Passkey & Biometrics):** บันทึก **Public Key (SPKI)** ตอนลงทะเบียน และตรวจสอบครบทุกชั้นเมื่อเข้าสู่ระบบ ได้แก่ `origin`, `challenge`, `rpIdHash` (SHA-256 ของโดเมน), ธง `UP + UV` (ยืนยันตัวตนด้วยไบโอเมตริกซ์/PIN) และ **ตรวจสอบลายเซ็นดิจิทัล ECDSA P-256 / RS256** ผ่าน WebCrypto (`crypto.subtle.verify`)
+- **Admin Device Management:** สามารถดูรายการอุปกรณ์ที่ได้รับอนุญาต ระงับสิทธิ์ชั่วคราว หรือถอนสิทธิ์ถาวรได้ทันที พร้อมบันทึกเวลาใช้งานล่าสุดและประวัติใน **Audit Log** (`LOGIN_PASSKEY`, `ADD_PASSKEY`, `TOGGLE_PASSKEY`, `REMOVE_PASSKEY`)
+- **2FA (RFC 6238 TOTP):** สร้างรหัสลับด้วย CSPRNG และวาด QR Code แบบ SVG ออฟไลน์ 100% ภายใน WebAssembly (รหัสลับไม่ส่งออกไปยังเซิร์ฟเวอร์ภายนอก) พร้อมระบบป้องกัน Replay Attack
+- **รหัสผ่านและเซสชัน:** เก็บเฉพาะแฮช **Double-Salted SHA-256**, เปรียบเทียบแบบ Constant-Time, มี Persistent Rate Limiter ล็อกชั่วคราวเมื่อกรอกผิดเกินกำหนด และล็อกสิทธิ์ Admin อัตโนมัติเมื่อไม่ใช้งานครบ 15 นาที
+
+## 3. นโยบายเว็บแอปและการซิงค์ข้อมูล
+- **Strict Content Security Policy (CSP):** `default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';` จำกัดปลายทางเครือข่ายเฉพาะ `'self'`, `https://api.github.com` และ `https://raw.githubusercontent.com` พร้อม `referrer: no-referrer`
+- **GitHub Fine-Grained PAT:** ใช้สิทธิ์แบบ Least Privilege (เฉพาะ `Contents` และ `Actions` ของ Repository นี้เท่านั้น) จัดเก็บใน `localStorage` ของเครื่อง Admin ที่เชื่อถือได้ (ไม่เคยถูกคอมมิตขึ้น GitHub) และมีปุ่ม **ล้าง Token** ให้ลบออกจากเครื่องได้ทันที
+- **การสำรองข้อมูลและอัปเดตเวอร์ชัน:** แยก `clinic_state.example.json` ออกจาก `clinic_state.json` จริง และสำรองข้อมูลอัตโนมัติใน `backups/` ทุกสัปดาห์
+
+## 4. ความปลอดภัยฝั่งฮาร์ดแวร์ ESP32-S3
+- เชื่อมต่อผ่าน **HTTPS พร้อมตรวจสอบ Root CA Certificate Bundle**
+- ตรวจสอบความถูกต้องของ BMP Header และขนาดไฟล์ (`400×300`) ก่อนเขียนลงหน่วยความจำจอ E-Ink
+- ไฟล์รหัสผ่าน Wi-Fi (`crates/esp32-eink/cfg.toml`) ถูกกันไว้ใน `.gitignore` เพื่อป้องกันการหลุดขึ้น Repository

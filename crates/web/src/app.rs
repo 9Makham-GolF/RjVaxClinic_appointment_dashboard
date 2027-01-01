@@ -71,7 +71,7 @@ pub fn App() -> impl IntoView {
                     <img class="brand-logo" src="logo-clinic.png" alt="โลโก้ RJ.VaxClinic โรงพยาบาลราชวิถี" />
                     <div>
                         <h1 class="brand-title">"RJ.VaxClinic — ระบบคำนวณและเกลี่ยวันนัดหมายอัตโนมัติ"</h1>
-                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v4.0.1 (Rust)"</p>
+                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v4.1.0 (Rust)"</p>
                     </div>
                 </div>
 
@@ -176,6 +176,7 @@ pub fn App() -> impl IntoView {
                 open=admin_modal_open
                 set_open=set_admin_modal_open
                 state=state
+                set_state=set_state
                 set_is_admin=set_is_admin
                 on_toast=show_toast
             />

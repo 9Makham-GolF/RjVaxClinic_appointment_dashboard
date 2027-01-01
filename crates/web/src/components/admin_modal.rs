@@ -1,15 +1,30 @@
 use crate::storage::{
-    load_rate_limiter, now_unix_secs, save_rate_limiter, set_admin_unlocked,
+    load_rate_limiter, now_unix_secs, save_rate_limiter, save_state, set_admin_unlocked,
 };
-use crate::webauthn::{authenticate_admin_passkey, is_webauthn_supported};
+use crate::sync::auto_sync_if_configured;
+use crate::webauthn::{authenticate_admin_passkey, is_webauthn_supported, AllowedPasskey};
 use leptos::*;
 use rjvax_core::{verify_password, verify_totp_with_step, ClinicState};
+
+fn now_iso_bkk() -> String {
+    let d = js_sys::Date::new_0();
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}+07:00",
+        d.get_full_year(),
+        d.get_month() + 1,
+        d.get_date(),
+        d.get_hours(),
+        d.get_minutes(),
+        d.get_seconds()
+    )
+}
 
 #[component]
 pub fn AdminModal(
     open: ReadSignal<bool>,
     set_open: WriteSignal<bool>,
     state: ReadSignal<ClinicState>,
+    set_state: WriteSignal<ClinicState>,
     set_is_admin: WriteSignal<bool>,
     on_toast: Callback<String>,
 ) -> impl IntoView {
@@ -29,15 +44,22 @@ pub fn AdminModal(
             return;
         }
 
-        let allowed_ids: Vec<String> = state
+        let allowed_creds: Vec<AllowedPasskey> = state
             .get()
             .admin_auth
             .passkeys
             .iter()
-            .map(|p| p.id.clone())
+            .filter(|p| p.enabled)
+            .map(|p| AllowedPasskey {
+                id: p.id.clone(),
+                public_key_spki: p.public_key_spki.clone(),
+                alg: p.alg,
+            })
             .collect();
-        if allowed_ids.is_empty() {
-            set_error_msg.set(Some("ยังไม่ได้ลงทะเบียน Passkey / Biometrics ในระบบ".to_string()));
+        if allowed_creds.is_empty() {
+            set_error_msg.set(Some(
+                "ไม่มีอุปกรณ์ที่เปิดใช้งาน Passkey / Biometrics ในระบบ (หรือถูกระงับสิทธิ์อยู่)".to_string(),
+            ));
             return;
         }
 
@@ -45,11 +67,22 @@ pub fn AdminModal(
         set_passkey_busy.set(true);
 
         spawn_local(async move {
-            match authenticate_admin_passkey(&allowed_ids).await {
-                Ok(_) => {
+            match authenticate_admin_passkey(&allowed_creds).await {
+                Ok(matched_id) => {
                     let mut lim = load_rate_limiter();
                     lim.reset_failures();
                     save_rate_limiter(&lim);
+
+                    let mut synced_state = None;
+                    set_state.update(|st| {
+                        st.record_passkey_login(&matched_id, now_iso_bkk());
+                        save_state(st);
+                        synced_state = Some(st.clone());
+                    });
+                    if let Some(st) = synced_state {
+                        auto_sync_if_configured(st, on_toast);
+                    }
+
                     set_admin_unlocked(true);
                     set_is_admin.set(true);
                     set_password.set(String::new());
@@ -59,6 +92,9 @@ pub fn AdminModal(
                     on_toast.call("ยืนยันตัวตนด้วย Passkey / Biometrics สำเร็จ (ล็อกอัตโนมัติใน 15 นาที)".to_string());
                 }
                 Err(msg) => {
+                    let mut lim = load_rate_limiter();
+                    lim.record_failure(now_unix_secs());
+                    save_rate_limiter(&lim);
                     set_error_msg.set(Some(msg));
                 }
             }
@@ -125,7 +161,7 @@ pub fn AdminModal(
         {move || open.get().then(|| {
             let st = state.get();
             let need_totp = st.admin_auth.totp_enabled;
-            let has_passkeys = !st.admin_auth.passkeys.is_empty() && is_webauthn_supported();
+            let has_passkeys = st.admin_auth.passkeys.iter().any(|p| p.enabled) && is_webauthn_supported();
             view! {
                 <div class="modal-backdrop" on:click=move |_| set_open.set(false)>
                     <div class="modal-card" on:click=move |ev| ev.stop_propagation()>
