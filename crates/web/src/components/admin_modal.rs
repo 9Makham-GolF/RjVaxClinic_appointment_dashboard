@@ -1,6 +1,7 @@
 use crate::storage::{
     load_rate_limiter, now_unix_secs, save_rate_limiter, set_admin_unlocked,
 };
+use crate::webauthn::{authenticate_admin_passkey, is_webauthn_supported};
 use leptos::*;
 use rjvax_core::{verify_password, verify_totp_with_step, ClinicState};
 
@@ -15,6 +16,55 @@ pub fn AdminModal(
     let (password, set_password) = create_signal(String::new());
     let (totp_code, set_totp_code) = create_signal(String::new());
     let (error_msg, set_error_msg) = create_signal(Option::<String>::None);
+    let (passkey_busy, set_passkey_busy) = create_signal(false);
+
+    let login_with_passkey = move |_| {
+        let now_secs = now_unix_secs();
+        let limiter = load_rate_limiter();
+        if let Some(wait) = limiter.is_locked(now_secs) {
+            set_error_msg.set(Some(format!(
+                "พยายามเข้าสู่ระบบผิดเกินกำหนด กรุณารอ {} วินาที",
+                wait
+            )));
+            return;
+        }
+
+        let allowed_ids: Vec<String> = state
+            .get()
+            .admin_auth
+            .passkeys
+            .iter()
+            .map(|p| p.id.clone())
+            .collect();
+        if allowed_ids.is_empty() {
+            set_error_msg.set(Some("ยังไม่ได้ลงทะเบียน Passkey / Biometrics ในระบบ".to_string()));
+            return;
+        }
+
+        set_error_msg.set(None);
+        set_passkey_busy.set(true);
+
+        spawn_local(async move {
+            match authenticate_admin_passkey(&allowed_ids).await {
+                Ok(_) => {
+                    let mut lim = load_rate_limiter();
+                    lim.reset_failures();
+                    save_rate_limiter(&lim);
+                    set_admin_unlocked(true);
+                    set_is_admin.set(true);
+                    set_password.set(String::new());
+                    set_totp_code.set(String::new());
+                    set_error_msg.set(None);
+                    set_open.set(false);
+                    on_toast.call("ยืนยันตัวตนด้วย Passkey / Biometrics สำเร็จ (ล็อกอัตโนมัติใน 15 นาที)".to_string());
+                }
+                Err(msg) => {
+                    set_error_msg.set(Some(msg));
+                }
+            }
+            set_passkey_busy.set(false);
+        });
+    };
 
     let submit = move |ev: web_sys::SubmitEvent| {
         ev.prevent_default();
@@ -73,16 +123,34 @@ pub fn AdminModal(
 
     view! {
         {move || open.get().then(|| {
-            let need_totp = state.get().admin_auth.totp_enabled;
+            let st = state.get();
+            let need_totp = st.admin_auth.totp_enabled;
+            let has_passkeys = !st.admin_auth.passkeys.is_empty() && is_webauthn_supported();
             view! {
                 <div class="modal-backdrop" on:click=move |_| set_open.set(false)>
                     <div class="modal-card" on:click=move |ev| ev.stop_propagation()>
                         <h2 style="margin: 0 0 6px; font-size: 19px;">"เข้าสู่ระบบผู้ดูแล (Admin)"</h2>
-                        <p class="muted" style="margin: 0 0 16px;">
-                            "สำหรับจัดการวันหยุดราชการและวันเปิดเฉพาะกิจเท่านั้น การคำนวณวันนัดทั่วไปไม่ต้องเข้าสู่ระบบ"
+                        <p class="muted" style="margin: 0 0 14px;">
+                            "สำหรับจัดการวันหยุดราชการ วันเปิดเฉพาะกิจ และการตั้งค่าคลินิกเท่านั้น"
                         </p>
 
                         {move || error_msg.get().map(|m| view! { <div class="alert-error">{m}</div> })}
+
+                        {has_passkeys.then(|| view! {
+                            <button
+                                type="button"
+                                class="btn btn-primary passkey-login-btn"
+                                disabled=move || passkey_busy.get()
+                                on:click=login_with_passkey
+                            >
+                                {move || if passkey_busy.get() {
+                                    "กำลังรอยืนยันสแกนนิ้ว / ใบหน้า / Passkey..."
+                                } else {
+                                    "🔐 เข้าสู่ระบบด้วย Passkey / สแกนนิ้ว / ใบหน้า"
+                                }}
+                            </button>
+                            <div class="auth-divider"><span>"หรือเข้าสู่ระบบด้วยรหัสผ่าน"</span></div>
+                        })}
 
                         <form on:submit=submit>
                             <div class="field" style="margin-bottom: 12px;">
@@ -98,10 +166,11 @@ pub fn AdminModal(
 
                             {need_totp.then(|| view! {
                                 <div class="field" style="margin-bottom: 14px;">
-                                    <label>"รหัส Google Authenticator (6 หลัก)"</label>
+                                    <label>"รหัส 2FA (Google / Microsoft Authenticator 6 หลัก)"</label>
                                     <input
                                         type="text"
                                         inputmode="numeric"
+                                        autocomplete="one-time-code"
                                         maxlength="6"
                                         placeholder="000000"
                                         prop:value=totp_code

@@ -7,6 +7,7 @@ pub const MAX_HOLIDAY_NAME_LEN: usize = 80;
 pub const MAX_CUSTOM_HOLIDAYS: usize = 200;
 pub const MAX_ADHOC_DATES: usize = 200;
 pub const MAX_AUDIT_LOGS: usize = 200;
+pub const MAX_PASSKEYS: usize = 10;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -33,6 +34,14 @@ pub struct AuditLogEntry {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct PasskeyCredential {
+    pub id: String,
+    pub label: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct AdminAuthConfig {
     pub username: String,
     pub password_hash: String,
@@ -40,6 +49,8 @@ pub struct AdminAuthConfig {
     pub totp_enabled: bool,
     #[serde(default)]
     pub totp_secret_base32: String,
+    #[serde(default)]
+    pub passkeys: Vec<PasskeyCredential>,
 }
 
 impl Default for AdminAuthConfig {
@@ -48,7 +59,8 @@ impl Default for AdminAuthConfig {
             username: "admin".to_string(),
             password_hash: DEFAULT_ADMIN_HASH.to_string(),
             totp_enabled: false,
-            totp_secret_base32: "JBSWY3DPEHPK3PXP".to_string(),
+            totp_secret_base32: String::new(),
+            passkeys: vec![],
         }
     }
 }
@@ -77,7 +89,7 @@ pub struct ClinicState {
 impl Default for ClinicState {
     fn default() -> Self {
         Self {
-            version: "3.6.0".to_string(),
+            version: "3.7.0".to_string(),
             updated_at: "2027-01-01T15:00:00+07:00".to_string(),
             clinic: DEFAULT_CLINIC_NAME.to_string(),
             balance_mode: "max_2".to_string(),
@@ -212,6 +224,48 @@ impl ClinicState {
                 format!("เปิดให้บริการเฉพาะกิจ {valid_date}"),
             );
             Ok(true)
+        }
+    }
+
+    pub fn add_passkey(
+        &mut self,
+        id: String,
+        label: &str,
+        timestamp: String,
+    ) -> Result<(), &'static str> {
+        let clean_id = id.trim().to_string();
+        if clean_id.is_empty() || clean_id.len() > 256 {
+            return Err("รหัส Passkey ไม่ถูกต้อง");
+        }
+        if self.admin_auth.passkeys.len() >= MAX_PASSKEYS {
+            return Err("ลงทะเบียน Passkey ครบจำนวนสูงสุดแล้ว (10 รายการ)");
+        }
+        let clean_label = sanitize_label(label, 60).unwrap_or_else(|_| "อุปกรณ์ Admin".to_string());
+        self.admin_auth.passkeys.retain(|p| p.id != clean_id);
+        self.admin_auth.passkeys.push(PasskeyCredential {
+            id: clean_id,
+            label: clean_label.clone(),
+            created_at: timestamp.clone(),
+        });
+        self.push_log(
+            timestamp,
+            "admin",
+            "ADD_PASSKEY",
+            format!("ลงทะเบียน Passkey / Biometrics: {clean_label}"),
+        );
+        Ok(())
+    }
+
+    pub fn remove_passkey(&mut self, id: &str, timestamp: String) {
+        let before = self.admin_auth.passkeys.len();
+        self.admin_auth.passkeys.retain(|p| p.id != id);
+        if self.admin_auth.passkeys.len() != before {
+            self.push_log(
+                timestamp,
+                "admin",
+                "REMOVE_PASSKEY",
+                "ลบ Passkey / Biometrics ออกจากระบบ".to_string(),
+            );
         }
     }
 }

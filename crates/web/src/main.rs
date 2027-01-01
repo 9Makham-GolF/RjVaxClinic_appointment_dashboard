@@ -4,6 +4,7 @@ mod app;
 mod components;
 mod storage;
 mod sync;
+mod webauthn;
 
 use app::App;
 use leptos::*;

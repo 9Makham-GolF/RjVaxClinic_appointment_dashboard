@@ -19,4 +19,6 @@ pub use holidays::{
     monday_of_week, next_open_working_day, resolve_eink_display_date, resolve_web_default_date,
     HolidayEntry,
 };
-pub use state::{AdminAuthConfig, AuditLogEntry, ClinicState, CustomHoliday, HolidayOverride};
+pub use state::{
+    AdminAuthConfig, AuditLogEntry, ClinicState, CustomHoliday, HolidayOverride, PasskeyCredential,
+};
