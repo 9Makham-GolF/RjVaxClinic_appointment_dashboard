@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Run Core Unit Tests & Clippy
+    name: Run Core & Holiday-Sync Unit Tests + Clippy
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -30,11 +30,11 @@ jobs:
         with:
           components: clippy
 
-      - name: Run unit tests (rjvax-core)
-        run: cargo test -p rjvax-core
+      - name: Run unit tests (rjvax-core & rjvax-holiday-sync)
+        run: cargo test -p rjvax-core -p rjvax-holiday-sync
 
-      - name: Lint with Clippy
-        run: cargo clippy -p rjvax-core -p rjvax-eink-gen -- -D warnings
+      - name: Lint with Clippy (strict -D warnings)
+        run: cargo clippy -p rjvax-core -p rjvax-eink-gen -p rjvax-holiday-sync -- -D warnings
 
   build-and-deploy:
     name: Build WASM PWA & E-Ink BMP
@@ -58,6 +58,12 @@ jobs:
 
       - name: Install Trunk
         uses: jetli/trunk-action@v0.5.0
+
+      - name: Ensure clinic_state.json exists (non-destructive)
+        run: |
+          if [ ! -f clinic_state.json ] && [ -f clinic_state.example.json ]; then
+            cp clinic_state.example.json clinic_state.json
+          fi
 
       - name: Download Sarabun TTF fonts for crisp Thai E-Ink rendering
         run: |

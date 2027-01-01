@@ -29,7 +29,9 @@ pub fn App() -> impl IntoView {
         spawn_local(async move {
             if let Some(remote) = fetch_remote_state().await {
                 let local_updated = state.get_untracked().updated_at;
-                if remote.updated_at > local_updated || (local_updated.is_empty() && !remote.updated_at.is_empty()) {
+                if remote.updated_at > local_updated
+                    || (local_updated.is_empty() && !remote.updated_at.is_empty())
+                {
                     save_state(&remote);
                     set_state.set(remote);
                 }
@@ -68,8 +70,8 @@ pub fn App() -> impl IntoView {
                 <div class="brand">
                     <img class="brand-logo" src="logo-clinic.png" alt="โลโก้ RJ.VaxClinic โรงพยาบาลราชวิถี" />
                     <div>
-                        <h1 class="brand-title">"RJ.VaxClinic"</h1>
-                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v3.7.2 Rust"</p>
+                        <h1 class="brand-title">"RJ.VaxClinic — ระบบคำนวณและเกลี่ยวันนัดหมายอัตโนมัติ"</h1>
+                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v4.0.0 Final (Rust)"</p>
                     </div>
                 </div>
 

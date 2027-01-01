@@ -1,0 +1,17 @@
+{
+  "version": "4.0.0",
+  "updatedAt": "2027-01-01T15:00:00+07:00",
+  "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี",
+  "balanceMode": "max_2",
+  "adhocOpenDates": [],
+  "customAddedHolidays": [],
+  "modifiedHolidays": [],
+  "deletedHolidays": [],
+  "holidayLogs": [],
+  "adminAuth": {
+    "username": "admin",
+    "passwordHash": "ab7ac7538d39134ea0e5ad4456fb1475223ce29d3968a1d876ca6f2a843b3dfc",
+    "totpEnabled": false,
+    "totpSecretBase32": "JBSWY3DPEHPK3PXP"
+  }
+}

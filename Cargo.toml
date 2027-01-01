@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/core",
     "crates/eink-gen",
+    "crates/holiday-sync",
     "crates/web",
 ]
 exclude = [
@@ -10,7 +11,7 @@ exclude = [
 ]
 
 [workspace.package]
-version = "3.7.2"
+version = "4.0.0"
 edition = "2021"
 
 [profile.release]

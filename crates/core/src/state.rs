@@ -5,6 +5,7 @@ pub const DEFAULT_ADMIN_HASH: &str = "ab7ac7538d39134ea0e5ad4456fb1475223ce29d39
 pub const DEFAULT_CLINIC_NAME: &str = "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี";
 pub const MAX_HOLIDAY_NAME_LEN: usize = 80;
 pub const MAX_CUSTOM_HOLIDAYS: usize = 200;
+pub const MAX_SYNCED_HOLIDAYS: usize = 400;
 pub const MAX_ADHOC_DATES: usize = 200;
 pub const MAX_AUDIT_LOGS: usize = 200;
 pub const MAX_PASSKEYS: usize = 10;
@@ -75,6 +76,10 @@ pub struct ClinicState {
     #[serde(default)]
     pub adhoc_open_dates: Vec<String>,
     #[serde(default)]
+    pub synced_holidays: Vec<CustomHoliday>,
+    #[serde(default)]
+    pub last_holiday_sync: Option<String>,
+    #[serde(default)]
     pub custom_added_holidays: Vec<CustomHoliday>,
     #[serde(default)]
     pub modified_holidays: Vec<HolidayOverride>,
@@ -89,11 +94,13 @@ pub struct ClinicState {
 impl Default for ClinicState {
     fn default() -> Self {
         Self {
-            version: "3.7.2".to_string(),
+            version: "4.0.0".to_string(),
             updated_at: "2027-01-01T15:00:00+07:00".to_string(),
             clinic: DEFAULT_CLINIC_NAME.to_string(),
             balance_mode: "max_2".to_string(),
             adhoc_open_dates: vec![],
+            synced_holidays: vec![],
+            last_holiday_sync: None,
             custom_added_holidays: vec![],
             modified_holidays: vec![],
             deleted_holidays: vec![],

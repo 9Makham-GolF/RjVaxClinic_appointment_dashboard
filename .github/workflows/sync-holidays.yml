@@ -1,0 +1,41 @@
+name: Auto-Sync Thai Public & Cabinet Holidays + Weekly Backup
+
+on:
+  schedule:
+    # Run every Sunday at 01:00 ICT (Saturday 18:00 UTC)
+    - cron: "0 18 * * 6"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-holidays:
+    name: Sync Thai Holidays & Backup clinic_state.json
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Fetch Official Thai Public & Special Holidays ICS
+        run: |
+          curl -fsSL "https://calendar.google.com/calendar/ical/th.th%23holiday%40group.v.calendar.google.com/public/basic.ics" -o /tmp/th_holidays.ics
+
+      - name: Run pure-Rust holiday synchronizer & backup manager
+        run: |
+          cargo run --release -p rjvax-holiday-sync -- clinic_state.json /tmp/th_holidays.ics backups
+
+      - name: Commit updated holidays & backup if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add clinic_state.json backups/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(holidays): auto-sync Thai holidays & weekly backup"
+            git push
+          else
+            echo "No holiday changes detected."
+          fi

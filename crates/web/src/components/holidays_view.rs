@@ -17,6 +17,18 @@ fn now_iso_bkk() -> String {
     )
 }
 
+fn format_sync_timestamp(iso: &str) -> String {
+    let date_part = iso.get(0..10).unwrap_or(iso);
+    let time_part = iso.get(11..16).unwrap_or("");
+    if let Ok(dt) = NaiveDate::parse_from_str(date_part, "%Y-%m-%d") {
+        if !time_part.is_empty() {
+            return format!("{} เวลา {} น.", format_thai_date(dt), time_part);
+        }
+        return format_thai_date(dt);
+    }
+    iso.to_string()
+}
+
 #[component]
 pub fn HolidaysView(
     state: ReadSignal<ClinicState>,
@@ -25,7 +37,7 @@ pub fn HolidaysView(
     on_open_admin: Callback<()>,
     on_toast: Callback<String>,
 ) -> impl IntoView {
-    let current_year = (js_sys::Date::new_0().get_full_year() as i32).clamp(2026, 2030);
+    let current_year = (js_sys::Date::new_0().get_full_year() as i32).clamp(2026, 2031);
     let (selected_year, set_selected_year) = create_signal(current_year);
     let (new_hol_date, set_new_hol_date) = create_signal(String::new());
     let (new_hol_name, set_new_hol_name) = create_signal(String::new());
@@ -192,8 +204,22 @@ pub fn HolidaysView(
         </div>
 
         <div class="card">
-            <div class="controls-row" style="align-items: center; margin-bottom: 12px;">
-                <h2 class="card-title" style="margin: 0;">"วันหยุดราชการประจำปี"</h2>
+            <div class="controls-row" style="align-items: center; margin-bottom: 10px;">
+                <div>
+                    <h2 class="card-title" style="margin: 0 0 2px;">"วันหยุดราชการประจำปี และวันหยุดพิเศษตามมติ ครม."</h2>
+                    <div class="muted">
+                        {move || {
+                            let st = state.get();
+                            match st.last_holiday_sync {
+                                Some(ts) if !ts.is_empty() => format!(
+                                    "อัปเดตวันหยุดอัตโนมัติล่าสุด: {} • สำรองข้อมูลอัตโนมัติไว้เสมอ",
+                                    format_sync_timestamp(&ts)
+                                ),
+                                _ => "ระบบอัปเดตวันหยุดราชการและมติ ครม. ล่วงหน้าอัตโนมัติทุกวันอาทิตย์ 01:00 น. (พร้อมสำรองข้อมูลอัตโนมัติ)".to_string(),
+                            }
+                        }}
+                    </div>
+                </div>
                 <div class="spacer"></div>
                 <select
                     on:change=move |ev| {
@@ -207,6 +233,7 @@ pub fn HolidaysView(
                     <option value="2028" selected=move || selected_year.get() == 2028>"พ.ศ. 2571 (2028)"</option>
                     <option value="2029" selected=move || selected_year.get() == 2029>"พ.ศ. 2572 (2029)"</option>
                     <option value="2030" selected=move || selected_year.get() == 2030>"พ.ศ. 2573 (2030)"</option>
+                    <option value="2031" selected=move || selected_year.get() == 2031>"พ.ศ. 2574 (2031)"</option>
                 </select>
             </div>
 
@@ -250,18 +277,20 @@ pub fn HolidaysView(
                             key=|h| format!("{}-{}", h.date, h.name)
                             children=move |h| {
                                 let d_del = h.date.clone();
-                                let kind = if h.is_custom {
-                                    "กำหนดเอง"
+                                let (kind, badge_cls) = if h.is_custom {
+                                    ("กำหนดเอง", "badge badge-admin")
+                                } else if h.is_synced {
+                                    ("อัปเดตอัตโนมัติ (ครม./ราชการ)", "badge badge-ok")
                                 } else if h.is_compensatory {
-                                    "วันชดเชย"
+                                    ("วันชดเชย", "badge badge-shift")
                                 } else {
-                                    "วันหยุดราชการ"
+                                    ("วันหยุดราชการ", "badge badge-shift")
                                 };
                                 view! {
                                     <tr>
                                         <td class="date-main">{h.date.clone()}</td>
                                         <td>{h.name.clone()}</td>
-                                        <td><span class="badge badge-shift">{kind}</span></td>
+                                        <td><span class=badge_cls>{kind}</span></td>
                                         {move || is_admin.get().then(|| {
                                             let dd = d_del.clone();
                                             view! {

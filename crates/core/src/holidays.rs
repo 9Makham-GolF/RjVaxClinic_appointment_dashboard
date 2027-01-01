@@ -10,6 +10,8 @@ pub struct HolidayEntry {
     pub name: String,
     pub is_custom: bool,
     pub is_compensatory: bool,
+    #[serde(default)]
+    pub is_synced: bool,
 }
 
 const FIXED_HOLIDAYS: &[(u32, u32, &str)] = &[
@@ -77,6 +79,7 @@ pub fn monday_of_week(date: NaiveDate) -> NaiveDate {
 
 pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, HolidayEntry> {
     let mut map: BTreeMap<String, HolidayEntry> = BTreeMap::new();
+    let year_prefix = format!("{year}-");
 
     let mut base_list: Vec<(NaiveDate, String)> = Vec::new();
     for &(m, d, name) in FIXED_HOLIDAYS {
@@ -99,6 +102,7 @@ pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, H
                 name: name.clone(),
                 is_custom: false,
                 is_compensatory: false,
+                is_synced: false,
             },
         );
     }
@@ -118,14 +122,31 @@ pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, H
                         name: format!("ชดเชย{}", name),
                         is_custom: false,
                         is_compensatory: true,
+                        is_synced: false,
                     },
                 );
             }
         }
     }
 
+    // Merge auto-synced Thai government / special / Cabinet-resolution holidays
+    for sh in &state.synced_holidays {
+        if sh.date.starts_with(&year_prefix) && !map.contains_key(&sh.date) {
+            map.insert(
+                sh.date.clone(),
+                HolidayEntry {
+                    date: sh.date.clone(),
+                    name: sh.name.clone(),
+                    is_custom: false,
+                    is_compensatory: sh.name.contains("ชดเชย"),
+                    is_synced: true,
+                },
+            );
+        }
+    }
+
     for ov in &state.modified_holidays {
-        if ov.date.starts_with(&format!("{year}-")) {
+        if ov.date.starts_with(&year_prefix) {
             if let Some(entry) = map.get_mut(&ov.date) {
                 entry.name = ov.name.clone();
                 entry.is_custom = true;
@@ -134,7 +155,7 @@ pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, H
     }
 
     for ch in &state.custom_added_holidays {
-        if ch.date.starts_with(&format!("{year}-")) {
+        if ch.date.starts_with(&year_prefix) {
             map.insert(
                 ch.date.clone(),
                 HolidayEntry {
@@ -142,6 +163,7 @@ pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, H
                     name: ch.name.clone(),
                     is_custom: true,
                     is_compensatory: false,
+                    is_synced: false,
                 },
             );
         }
@@ -311,6 +333,7 @@ pub fn format_thai_date_short(date: NaiveDate) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::state::CustomHoliday;
 
     #[test]
     fn friday_1500_switches_to_next_monday() {
@@ -331,5 +354,18 @@ mod tests {
         let (d_pm, switched) = resolve_eink_display_date(mon, 15, &state);
         assert_eq!(d_pm, NaiveDate::from_ymd_opt(2027, 1, 5).unwrap());
         assert!(switched);
+    }
+
+    #[test]
+    fn synced_cabinet_holiday_is_respected_unless_deleted() {
+        let mut state = ClinicState::default();
+        state.synced_holidays.push(CustomHoliday {
+            date: "2027-06-04".to_string(),
+            name: "วันหยุดราชการเพิ่มเติม (มติ ครม.)".to_string(),
+        });
+        let dt = NaiveDate::from_ymd_opt(2027, 6, 4).unwrap();
+        assert!(is_closed_day(dt, &state).0);
+        state.deleted_holidays.push("2027-06-04".to_string());
+        assert!(!is_closed_day(dt, &state).0);
     }
 }

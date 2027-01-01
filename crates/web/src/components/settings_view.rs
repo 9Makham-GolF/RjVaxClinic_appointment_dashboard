@@ -48,7 +48,7 @@ pub fn SettingsView(
     let export_json = move |_| {
         if let Ok(raw) = state.get().to_json_pretty() {
             copy_text(&raw);
-            on_toast.call("คัดลอก clinic_state.json แล้ว".to_string());
+            on_toast.call("คัดลอกข้อมูลสำรอง clinic_state.json แล้ว".to_string());
         }
     };
 
@@ -195,7 +195,7 @@ pub fn SettingsView(
 
     view! {
         <div class="card">
-            <h2 class="card-title">"การตั้งค่าคลินิกและการเกลี่ยวันนัด"</h2>
+            <h2 class="card-title">"การตั้งค่าคลินิกและการสำรองข้อมูล"</h2>
             <div class="controls-row">
                 <div class="field">
                     <label>"โหมดเกลี่ยวันนัดเริ่มต้น"</label>
@@ -223,10 +223,13 @@ pub fn SettingsView(
                         <option value="none">"ไม่เกลี่ย (เลื่อนเฉพาะวันหยุด)"</option>
                     </select>
                 </div>
-                <button class="btn" on:click=export_json>"คัดลอก JSON (clinic_state.json)"</button>
+                <button class="btn" on:click=export_json>"คัดลอกไฟล์สำรอง (JSON Backup)"</button>
             </div>
+            <p class="muted" style="margin-top: 10px; margin-bottom: 0;">
+                "ระบบสำรองข้อมูลอัตโนมัติในโฟลเดอร์ backups/ บน GitHub ทุกสัปดาห์ และแยกไฟล์ข้อมูลคลินิกออกจากโค้ดโปรแกรม ทำให้การอัปเดตเวอร์ชันใหม่จะไม่ทับวันหยุด Passkey หรือ 2FA ที่ตั้งค่าไว้"
+            </p>
             {move || (!is_admin.get()).then(|| view! {
-                <p class="muted" style="margin-top: 10px;">
+                <p class="muted" style="margin-top: 8px; margin-bottom: 0;">
                     "ปลดล็อกสิทธิ์ผู้ดูแลระบบเพื่อเปลี่ยนค่าเริ่มต้น ลงทะเบียน Passkey / Biometrics ตั้งค่า 2FA หรือเปิด Auto-Sync"
                 </p>
             })}
