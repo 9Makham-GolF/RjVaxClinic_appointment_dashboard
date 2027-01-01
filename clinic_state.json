@@ -1,26 +1,15 @@
 {
   "version": "3.7.2",
-  "updatedAt": "2027-01-01T19:02:39+07:00",
+  "updatedAt": "2027-01-01T18:59:16+07:00",
   "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี",
   "balanceMode": "max_2",
   "adhocOpenDates": [],
   "syncedHolidays": [],
   "lastHolidaySync": null,
-  "customAddedHolidays": [
-    {
-      "date": "2026-12-16",
-      "name": "พระราชพิธีถวายพระเพลิงพระบรมราชชนนีพันปีหลวง"
-    }
-  ],
+  "customAddedHolidays": [],
   "modifiedHolidays": [],
   "deletedHolidays": [],
   "holidayLogs": [
-    {
-      "timestamp": "2027-01-01T19:02:39+07:00",
-      "actor": "admin",
-      "action": "ADD_HOLIDAY",
-      "detail": "เพิ่มวันหยุด 2026-12-16: พระราชพิธีถวายพระเพลิงพระบรมราชชนนีพันปีหลวง"
-    },
     {
       "timestamp": "2027-01-01T18:59:16+07:00",
       "actor": "admin",
