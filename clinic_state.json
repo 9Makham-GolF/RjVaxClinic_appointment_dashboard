@@ -1,9 +1,10 @@
 {
   "version": "3.7.2",
-  "updatedAt": "2027-01-02T02:50:57+07:00",
+  "updatedAt": "2027-01-02T03:40:19+07:00",
   "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี",
   "balanceMode": "max_2",
   "adhocOpenDates": [],
+  "suspendedAdhocDates": [],
   "syncedHolidays": [],
   "lastHolidaySync": null,
   "customAddedHolidays": [
@@ -15,6 +16,30 @@
   "modifiedHolidays": [],
   "deletedHolidays": [],
   "holidayLogs": [
+    {
+      "timestamp": "2027-01-02T03:40:19+07:00",
+      "actor": "admin",
+      "action": "RESUME_HOLIDAY",
+      "detail": "กลับมาเปิดใช้วันหยุด 2026-12-16"
+    },
+    {
+      "timestamp": "2027-01-02T03:40:15+07:00",
+      "actor": "admin",
+      "action": "SUSPEND_HOLIDAY",
+      "detail": "ระงับวันหยุด 2026-12-16"
+    },
+    {
+      "timestamp": "2027-01-02T03:37:30+07:00",
+      "actor": "admin",
+      "action": "LOGIN_PASSKEY",
+      "detail": "เข้าสู่ระบบ Admin ด้วย Passkey: Admin_GolF-P9Pro"
+    },
+    {
+      "timestamp": "2027-01-02T03:32:46+07:00",
+      "actor": "admin",
+      "action": "LOGIN_PASSKEY",
+      "detail": "เข้าสู่ระบบ Admin ด้วย Passkey: Admin_GolF-P9Pro"
+    },
     {
       "timestamp": "2027-01-02T02:50:57+07:00",
       "actor": "admin",
@@ -150,8 +175,9 @@
         "alg": -7,
         "enabled": true,
         "deviceInfo": "Android • Chrome",
-        "lastUsedAt": "2027-01-02T02:50:57+07:00"
+        "lastUsedAt": "2027-01-02T03:37:30+07:00"
       }
-    ]
+    ],
+    "assistants": []
   }
 }
