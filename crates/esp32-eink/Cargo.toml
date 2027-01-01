@@ -1,0 +1,20 @@
+[package]
+name = "rjvax-esp32-eink"
+version = "3.2.0"
+edition = "2021"
+authors = ["Thanachat Lorphaiboon", "Thanwarat Sirichat"]
+
+[profile.release]
+opt-level = "s"
+
+[dependencies]
+anyhow = "1.0"
+log = "0.4"
+toml-cfg = "0.2"
+embedded-svc = "0.28"
+esp-idf-hal = "0.44"
+esp-idf-svc = { version = "0.49", features = ["binstart", "std"] }
+esp-idf-sys = { version = "0.35", features = ["binstart"] }
+
+[build-dependencies]
+embuild = "0.32"

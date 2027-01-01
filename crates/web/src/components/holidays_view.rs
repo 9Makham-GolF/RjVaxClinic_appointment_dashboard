@@ -1,0 +1,238 @@
+use crate::storage::{save_state, touch_admin_session};
+use leptos::*;
+use rjvax_core::{list_holidays_for_year, ClinicState};
+
+fn now_iso_bkk() -> String {
+    let d = js_sys::Date::new_0();
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}+07:00",
+        d.get_full_year(),
+        d.get_month() + 1,
+        d.get_date(),
+        d.get_hours(),
+        d.get_minutes(),
+        d.get_seconds()
+    )
+}
+
+#[component]
+pub fn HolidaysView(
+    state: ReadSignal<ClinicState>,
+    set_state: WriteSignal<ClinicState>,
+    is_admin: ReadSignal<bool>,
+    on_open_admin: Callback<()>,
+    on_toast: Callback<String>,
+) -> impl IntoView {
+    let current_year = (js_sys::Date::new_0().get_full_year() as i32).clamp(2026, 2030);
+    let (selected_year, set_selected_year) = create_signal(current_year);
+    let (new_hol_date, set_new_hol_date) = create_signal(String::new());
+    let (new_hol_name, set_new_hol_name) = create_signal(String::new());
+    let (new_adhoc_date, set_new_adhoc_date) = create_signal(String::new());
+
+    let holidays = move || list_holidays_for_year(selected_year.get(), &state.get());
+
+    let add_holiday = move |_| {
+        touch_admin_session();
+        let d = new_hol_date.get();
+        let n = new_hol_name.get();
+        let mut res = Ok(());
+        set_state.update(|st| {
+            res = st.add_holiday(&d, &n, now_iso_bkk());
+            if res.is_ok() {
+                save_state(st);
+            }
+        });
+        match res {
+            Ok(()) => {
+                set_new_hol_date.set(String::new());
+                set_new_hol_name.set(String::new());
+                on_toast.call("เพิ่มวันหยุดเรียบร้อยแล้ว".to_string());
+            }
+            Err(e) => on_toast.call(e.to_string()),
+        }
+    };
+
+    let toggle_adhoc = move |_| {
+        touch_admin_session();
+        let d = new_adhoc_date.get();
+        let mut res: Result<bool, &'static str> = Ok(false);
+        set_state.update(|st| {
+            res = st.toggle_adhoc_open(&d, now_iso_bkk());
+            if res.is_ok() {
+                save_state(st);
+            }
+        });
+        match res {
+            Ok(added) => {
+                set_new_adhoc_date.set(String::new());
+                on_toast.call(if added {
+                    "เพิ่มวันเปิดให้บริการเฉพาะกิจแล้ว".to_string()
+                } else {
+                    "ยกเลิกวันเปิดเฉพาะกิจแล้ว".to_string()
+                });
+            }
+            Err(e) => on_toast.call(e.to_string()),
+        }
+    };
+
+    view! {
+        <div class="card">
+            <div class="controls-row" style="align-items: center;">
+                <div>
+                    <h2 class="card-title" style="margin: 0 0 2px;">"วันเปิดให้บริการเฉพาะกิจ"</h2>
+                    <div class="muted">"วันเสาร์-อาทิตย์หรือวันหยุดที่คลินิกเปิดให้บริการเป็นกรณีพิเศษ"</div>
+                </div>
+                <div class="spacer"></div>
+                {move || (!is_admin.get()).then(|| view! {
+                    <button class="btn btn-soft btn-sm" on:click=move |_| on_open_admin.call(())>
+                        "ปลดล็อก Admin เพื่อแก้ไข"
+                    </button>
+                })}
+            </div>
+
+            {move || is_admin.get().then(|| view! {
+                <div class="controls-row" style="margin-top: 12px;">
+                    <div class="field">
+                        <label>"เลือกวันที่เปิด/ปิดเฉพาะกิจ"</label>
+                        <input
+                            type="date"
+                            prop:value=new_adhoc_date
+                            on:input=move |ev| set_new_adhoc_date.set(event_target_value(&ev))
+                        />
+                    </div>
+                    <button class="btn btn-primary" on:click=toggle_adhoc>
+                        "เพิ่ม / ยกเลิกวันเปิดเฉพาะกิจ"
+                    </button>
+                </div>
+            })}
+
+            <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px;">
+                {move || {
+                    let list = state.get().adhoc_open_dates;
+                    if list.is_empty() {
+                        view! { <span class="muted">"ยังไม่มีวันเปิดให้บริการเฉพาะกิจ"</span> }.into_view()
+                    } else {
+                        list.into_iter().map(|d| {
+                            let d_del = d.clone();
+                            view! {
+                                <span class="badge badge-ok" style="gap: 6px;">
+                                    {d}
+                                    {is_admin.get().then(|| view! {
+                                        <button
+                                            style="border:none;background:transparent;color:inherit;cursor:pointer;font-weight:700;padding:0;"
+                                            on:click=move |_| {
+                                                touch_admin_session();
+                                                set_state.update(|st| {
+                                                    let _ = st.toggle_adhoc_open(&d_del, now_iso_bkk());
+                                                    save_state(st);
+                                                });
+                                            }
+                                        >"×"</button>
+                                    })}
+                                </span>
+                            }
+                        }).collect_view()
+                    }
+                }}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="controls-row" style="align-items: center; margin-bottom: 12px;">
+                <h2 class="card-title" style="margin: 0;">"วันหยุดราชการประจำปี"</h2>
+                <div class="spacer"></div>
+                <select
+                    on:change=move |ev| {
+                        if let Ok(y) = event_target_value(&ev).parse::<i32>() {
+                            set_selected_year.set(y);
+                        }
+                    }
+                >
+                    <option value="2026" selected=move || selected_year.get() == 2026>"พ.ศ. 2569 (2026)"</option>
+                    <option value="2027" selected=move || selected_year.get() == 2027>"พ.ศ. 2570 (2027)"</option>
+                    <option value="2028" selected=move || selected_year.get() == 2028>"พ.ศ. 2571 (2028)"</option>
+                    <option value="2029" selected=move || selected_year.get() == 2029>"พ.ศ. 2572 (2029)"</option>
+                    <option value="2030" selected=move || selected_year.get() == 2030>"พ.ศ. 2573 (2030)"</option>
+                </select>
+            </div>
+
+            {move || is_admin.get().then(|| view! {
+                <div class="controls-row" style="margin-bottom: 14px; padding: 12px; border-radius: 12px; background: var(--surface-subtle);">
+                    <div class="field">
+                        <label>"วันที่หยุดเพิ่มเติม"</label>
+                        <input
+                            type="date"
+                            prop:value=new_hol_date
+                            on:input=move |ev| set_new_hol_date.set(event_target_value(&ev))
+                        />
+                    </div>
+                    <div class="field" style="flex: 1;">
+                        <label>"ชื่อวันหยุด (ไม่เกิน 80 ตัวอักษร)"</label>
+                        <input
+                            type="text"
+                            maxlength="80"
+                            placeholder="เช่น วันหยุดพิเศษโรงพยาบาล"
+                            prop:value=new_hol_name
+                            on:input=move |ev| set_new_hol_name.set(event_target_value(&ev))
+                        />
+                    </div>
+                    <button class="btn btn-primary" on:click=add_holiday>"+ เพิ่มวันหยุด"</button>
+                </div>
+            })}
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>"วันที่"</th>
+                            <th>"ชื่อวันหยุด"</th>
+                            <th>"ประเภท"</th>
+                            {move || is_admin.get().then(|| view! { <th style="text-align:right;">"จัดการ"</th> })}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <For
+                            each=holidays
+                            key=|h| format!("{}-{}", h.date, h.name)
+                            children=move |h| {
+                                let d_del = h.date.clone();
+                                let kind = if h.is_custom {
+                                    "กำหนดเอง"
+                                } else if h.is_compensatory {
+                                    "วันชดเชย"
+                                } else {
+                                    "วันหยุดราชการ"
+                                };
+                                view! {
+                                    <tr>
+                                        <td class="date-main">{h.date.clone()}</td>
+                                        <td>{h.name.clone()}</td>
+                                        <td><span class="badge badge-shift">{kind}</span></td>
+                                        {move || is_admin.get().then(|| {
+                                            let dd = d_del.clone();
+                                            view! {
+                                                <td style="text-align:right;">
+                                                    <button
+                                                        class="btn btn-sm btn-danger"
+                                                        on:click=move |_| {
+                                                            touch_admin_session();
+                                                            set_state.update(|st| {
+                                                                let _ = st.delete_holiday(&dd, now_iso_bkk());
+                                                                save_state(st);
+                                                            });
+                                                            on_toast.call("ลบวันหยุดแล้ว".to_string());
+                                                        }
+                                                    >"ลบ"</button>
+                                                </td>
+                                            }
+                                        })}
+                                    </tr>
+                                }
+                            }
+                        />
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}

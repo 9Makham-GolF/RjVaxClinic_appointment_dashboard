@@ -1,0 +1,81 @@
+name: Test, Build Rust PWA & Daily 15:00 E-Ink BMP → GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  schedule:
+    # Run daily at 15:00 ICT (08:00 UTC) to switch E-Ink display to next working day
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Run Core Unit Tests & Clippy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Run unit tests (rjvax-core)
+        run: cargo test -p rjvax-core --locked || cargo test -p rjvax-core
+
+      - name: Lint with Clippy
+        run: cargo clippy -p rjvax-core -p rjvax-eink-gen -- -D warnings
+
+  build-and-deploy:
+    name: Build WASM PWA & E-Ink BMP
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (stable + wasm32)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install Trunk
+        uses: jetli/trunk-action@v0.5.0
+
+      - name: Generate daily E-Ink BMP (400x300 3-color, 15:00 ICT rule)
+        run: cargo run --release -p rjvax-eink-gen -- clinic_state.json crates/web/public/daily_note.bmp
+
+      - name: Build Leptos WebAssembly PWA
+        working-directory: crates/web
+        run: trunk build --release --public-url "/${{ github.event.repository.name }}/"
+
+      - name: Copy clinic_state.json & daily_note.bmp into dist
+        run: |
+          cp clinic_state.json crates/web/dist/clinic_state.json
+          cp crates/web/public/daily_note.bmp crates/web/dist/daily_note.bmp
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: crates/web/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

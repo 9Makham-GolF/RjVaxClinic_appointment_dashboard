@@ -1,0 +1,5 @@
+# Copy this file to `cfg.toml` (gitignored) and fill in your real Wi-Fi credentials.
+[rjvax-esp32-eink]
+wifi_ssid = "YOUR_HOSPITAL_WIFI_SSID"
+wifi_pass = "YOUR_WIFI_PASSWORD"
+bmp_url = "https://9Makham-GolF.github.io/RjVaxClinic_appointment_dashboard/daily_note.bmp"

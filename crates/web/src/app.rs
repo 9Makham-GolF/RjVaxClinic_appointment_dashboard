@@ -1,0 +1,155 @@
+use crate::components::admin_modal::AdminModal;
+use crate::components::calculator::CalculatorView;
+use crate::components::eink_view::EinkView;
+use crate::components::holidays_view::HolidaysView;
+use crate::components::settings_view::SettingsView;
+use crate::storage::{is_admin_unlocked, load_state, save_state, set_admin_unlocked};
+use crate::sync::fetch_remote_state;
+use leptos::*;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ActiveTab {
+    Calculator,
+    Eink,
+    Holidays,
+    Settings,
+}
+
+#[component]
+pub fn App() {
+    let (active_tab, set_active_tab) = create_signal(ActiveTab::Calculator);
+    let (state, set_state) = create_signal(load_state());
+    let (is_admin, set_is_admin) = create_signal(is_admin_unlocked());
+    let (admin_modal_open, set_admin_modal_open) = create_signal(false);
+    let (toast_msg, set_toast_msg) = create_signal(Option::<String>::None);
+
+    // Hydrate latest clinic_state.json from GitHub Pages on startup
+    create_effect(move |_| {
+        spawn_local(async move {
+            if let Some(remote) = fetch_remote_state().await {
+                let local_updated = state.get_untracked().updated_at;
+                if remote.updated_at >= local_updated {
+                    save_state(&remote);
+                    set_state.set(remote);
+                }
+            }
+        });
+    });
+
+    let show_toast = Callback::new(move |msg: String| {
+        set_toast_msg.set(Some(msg));
+        set_timeout(
+            move || set_toast_msg.set(None),
+            std::time::Duration::from_millis(2600),
+        );
+    });
+
+    let logout_admin = move |_| {
+        set_admin_unlocked(false);
+        set_is_admin.set(false);
+        show_toast.call("ออกจากโหมดผู้ดูแลระบบแล้ว".to_string());
+    };
+
+    view! {
+        <div class="app-shell">
+            <header class="topbar">
+                <div class="brand">
+                    <div class="brand-badge">"RV"</div>
+                    <div>
+                        <h1 class="brand-title">"RJ.VaxClinic"</h1>
+                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v3.2.0 Rust"</p>
+                    </div>
+                </div>
+
+                <div class="topbar-actions">
+                    {move || if is_admin.get() {
+                        view! {
+                            <span class="badge badge-admin">"ผู้ดูแลระบบ"</span>
+                            <button class="btn btn-sm" on:click=logout_admin>"ออกจาก Admin"</button>
+                        }.into_view()
+                    } else {
+                        view! {
+                            <button class="btn btn-sm btn-soft" on:click=move |_| set_admin_modal_open.set(true)>
+                                "ผู้ดูแลระบบ (Admin)"
+                            </button>
+                        }.into_view()
+                    }}
+                </div>
+            </header>
+
+            <nav class="tabs">
+                <button
+                    class=move || if active_tab.get() == ActiveTab::Calculator { "tab-btn active" } else { "tab-btn" }
+                    on:click=move |_| set_active_tab.set(ActiveTab::Calculator)
+                >
+                    "คำนวณวันนัด"
+                </button>
+                <button
+                    class=move || if active_tab.get() == ActiveTab::Eink { "tab-btn active" } else { "tab-btn" }
+                    on:click=move |_| set_active_tab.set(ActiveTab::Eink)
+                >
+                    "จอ E-Ink"
+                </button>
+                <button
+                    class=move || if active_tab.get() == ActiveTab::Holidays { "tab-btn active" } else { "tab-btn" }
+                    on:click=move |_| set_active_tab.set(ActiveTab::Holidays)
+                >
+                    "วันหยุด / เปิดเฉพาะกิจ"
+                </button>
+                <button
+                    class=move || if active_tab.get() == ActiveTab::Settings { "tab-btn active" } else { "tab-btn" }
+                    on:click=move |_| set_active_tab.set(ActiveTab::Settings)
+                >
+                    "ตั้งค่า & ความปลอดภัย"
+                </button>
+            </nav>
+
+            <main>
+                {move || match active_tab.get() {
+                    ActiveTab::Calculator => view! {
+                        <CalculatorView state=state on_toast=show_toast/>
+                    }.into_view(),
+                    ActiveTab::Eink => view! {
+                        <EinkView
+                            state=state
+                            is_admin=is_admin
+                            on_open_admin=Callback::new(move |_| set_admin_modal_open.set(true))
+                            on_toast=show_toast
+                        />
+                    }.into_view(),
+                    ActiveTab::Holidays => view! {
+                        <HolidaysView
+                            state=state
+                            set_state=set_state
+                            is_admin=is_admin
+                            on_open_admin=Callback::new(move |_| set_admin_modal_open.set(true))
+                            on_toast=show_toast
+                        />
+                    }.into_view(),
+                    ActiveTab::Settings => view! {
+                        <SettingsView
+                            state=state
+                            set_state=set_state
+                            is_admin=is_admin
+                            on_toast=show_toast
+                        />
+                    }.into_view(),
+                }}
+            </main>
+
+            <footer class="footer">
+                "© ธนชาติ ลอไพบูลย์ และธัญวรัตม์ ศิริชาติ • คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี"
+            </footer>
+
+            <AdminModal
+                open=admin_modal_open
+                set_open=set_admin_modal_open
+                state=state
+                set_is_admin=set_is_admin
+                on_toast=show_toast
+            />
+
+            {move || toast_msg.get().map(|m| view! { <div class="toast">{m}</div> })}
+        </div>
+    }
+}

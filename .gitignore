@@ -1,0 +1,10 @@
+/target
+**/target
+crates/web/dist
+crates/web/public/daily_note.bmp
+crates/esp32-eink/cfg.toml
+crates/esp32-eink/.embuild
+.env
+*.pem
+*.key
+.DS_Store

@@ -1,0 +1,8 @@
+[package]
+name = "rjvax-eink-gen"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+rjvax-core = { path = "../core" }
+chrono = "0.4"

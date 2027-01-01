@@ -1,0 +1,16 @@
+{
+  "name": "RJ.VaxClinic — คลินิกวัคซีนผู้ใหญ่ โรงพยาบาลราชวิถี",
+  "short_name": "RJ.VaxClinic",
+  "description": "ระบบคำนวณและเกลี่ยวันนัดหมายอัตโนมัติ (100% Rust/WASM PWA)",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#BE185D",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23BE185D'/%3E%3Ctext x='96' y='118' text-anchor='middle' font-size='84' font-family='sans-serif' font-weight='bold' fill='white'%3ERV%3C/text%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}

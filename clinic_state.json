@@ -1,119 +1,17 @@
 {
-  "version": "2.5.0",
-  "updatedAt": "2026-11-12T02:41:18.408Z",
-  "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร รพ.ราชวิถี",
+  "version": "3.2.0",
+  "updatedAt": "2027-01-01T15:00:00+07:00",
+  "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี",
   "balanceMode": "max_2",
   "adhocOpenDates": [],
-  "customAddedHolidays": [
-    {
-      "date": "2026-12-16",
-      "name": "พระราชพิธีถวายพระเพลิงพระบรมศพ สมเด็จพระนางเจ้าสิริกิติ์ พระบรมราชินีนาถ พระบรมราชชนนีพันปีหลวง",
-      "createdAt": "2026-11-12T02:41:18.404Z",
-      "createdDisplay": "12 พ.ย. 69 09:41:18 น.",
-      "updatedAt": "2026-11-12T02:41:18.404Z",
-      "updatedDisplay": "12 พ.ย. 69 09:41:18 น.",
-      "isCustom": true
-    }
-  ],
+  "customAddedHolidays": [],
   "modifiedHolidays": [],
   "deletedHolidays": [],
-  "holidayLogs": [
-    {
-      "id": "log_1794451278408_yqpj",
-      "action": "add",
-      "date": "2026-12-16",
-      "name": "พระราชพิธีถวายพระเพลิงพระบรมศพ สมเด็จพระนางเจ้าสิริกิติ์ พระบรมราชินีนาถ พระบรมราชชนนีพันปีหลวง",
-      "details": "เพิ่มวันหยุดองค์กรใหม่ \"พระราชพิธีถวายพระเพลิงพระบรมศพ สมเด็จพระนางเจ้าสิริกิติ์ พระบรมราชินีนาถ พระบรมราชชนนีพันปีหลวง\"",
-      "timestamp": "2026-11-12T02:41:18.408Z",
-      "displayTime": "12 พ.ย. 69 09:41:18 น.",
-      "backupData": null
-    },
-    {
-      "id": "log_1793089961714_xp65",
-      "action": "restore",
-      "date": "2026-10-31",
-      "name": "วันหยุด",
-      "details": "คืนสถานะวันหยุด \"วันหยุด\" (31 ต.ค. 69) ตามเดิม",
-      "timestamp": "2026-10-27T08:32:41.714Z",
-      "displayTime": "27 ต.ค. 69 15:32:41 น.",
-      "backupData": null
-    },
-    {
-      "id": "log_1793089900821_sxwg",
-      "action": "add",
-      "date": "2026-10-31",
-      "name": "วันหยุด",
-      "details": "เปิดทำการเฉพาะกิจในวันหยุด \"วันหยุด\" (31 ต.ค. 69)",
-      "timestamp": "2026-10-27T08:31:40.821Z",
-      "displayTime": "27 ต.ค. 69 15:31:40 น.",
-      "backupData": null
-    }
-  ],
-  "usersDb": [
-    {
-      "username": "admin",
-      "name": "ผู้ดูแลระบบสูงสุด (Master Admin)",
-      "role": "admin",
-      "roleName": "ผู้ดูแลระบบสูงสุด (Master Administrator)",
-      "totpSecret": "RJVAXADMINSEC234",
-      "hash": "ab7ac7538d39134ea0e5ad4456fb1475223ce29d3968a1d876ca6f2a843b3dfc",
-      "permissions": {
-        "perm_calc_export": true,
-        "perm_adhoc_open": true,
-        "perm_manage_holidays": true,
-        "perm_delete_holidays": true,
-        "perm_sync_cabinet": true,
-        "perm_manage_users": true
-      }
-    },
-    {
-      "username": "rtnlp",
-      "name": "พว.ธนชาติ",
-      "role": "admin",
-      "roleName": "ผู้ดูแลระบบ (Admin)",
-      "totpSecret": "LFPQHKMOEVX7MXKG",
-      "hash": "cfc8b11557996fdfba449173dfc9287839544328ece9787327908b3b16a241e3",
-      "permissions": {
-        "perm_calc_export": true,
-        "perm_adhoc_open": true,
-        "perm_manage_holidays": true,
-        "perm_delete_holidays": true,
-        "perm_sync_cabinet": true,
-        "perm_manage_users": true
-      }
-    },
-    {
-      "username": "rtwsr",
-      "name": "พว.ธัญวรัตม์",
-      "role": "admin",
-      "roleName": "หัวหน้าคลินิก",
-      "totpSecret": "BKHDWMW3IWL23EW3",
-      "hash": "44b1d012614a42db359fe4f2fcc23dce47bc0c2198933cd6cfd2b97a05824128",
-      "permissions": {
-        "perm_calc_export": true,
-        "perm_adhoc_open": true,
-        "perm_manage_holidays": true,
-        "perm_delete_holidays": true,
-        "perm_sync_cabinet": true,
-        "perm_manage_users": true
-      }
-    },
-    {
-      "username": "station",
-      "name": "เคาน์เตอร์",
-      "role": "custom",
-      "roleName": "ระดับสิทธิ์กำหนดเอง (Custom)",
-      "totpSecret": "AB5GDXZE5NMM6GOU",
-      "hash": "f970159de97338d5e63f07f08bdd1b955f954d4cb097e950ff23f35f3b7f1f98",
-      "permissions": {
-        "perm_calc_export": true,
-        "perm_adhoc_open": true,
-        "perm_manage_holidays": true,
-        "perm_delete_holidays": true,
-        "perm_sync_cabinet": true,
-        "perm_manage_users": false
-      }
-    }
-  ],
-  "passwordResetRequests": []
+  "holidayLogs": [],
+  "adminAuth": {
+    "username": "admin",
+    "passwordHash": "ab7ac7538d39134ea0e5ad4456fb1475223ce29d3968a1d876ca6f2a843b3dfc",
+    "totpEnabled": false,
+    "totpSecretBase32": "JBSWY3DPEHPK3PXP"
+  }
 }
