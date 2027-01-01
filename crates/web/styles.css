@@ -1,4 +1,4 @@
-/* RJ.VaxClinic 4.1.2 — Calm Medical UI (Desktop 5x1, Mobile 1x1 + Day/Week Nav, Alert Red Banner, A4 Print Top Whitespace) */
+/* RJ.VaxClinic 4.2.0 — Calm Medical UI (Desktop 5x1, Mobile 1x1 + Day/Week Nav, Alert Red Banner, A4 Print Top Whitespace) */
 :root {
   --bg: #F8FAFC;
   --surface: #FFFFFF;
@@ -1012,4 +1012,107 @@ tbody tr:last-child td { border-bottom: none; }
   z-index: 1;
   background: var(--surface-subtle);
   box-shadow: inset 0 -1px 0 var(--border);
+}
+
+/* Suspended row visual state (Holidays, Ad-hoc Open Dates, Assistants, Passkeys) */
+tr.row-suspended {
+  opacity: 0.64;
+  background: var(--surface-subtle);
+}
+
+tr.row-suspended td:first-child,
+tr.row-suspended td:nth-child(2) {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+
+/* Desktop History Table column sizing */
+.log-table .log-col-time {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.log-table .log-col-action {
+  white-space: nowrap;
+  width: 1%;
+}
+
+.log-table .log-col-detail {
+  min-width: 220px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* Mobile-friendly History Tables: stack each log entry cleanly without squeezing */
+@media (max-width: 680px) {
+  .log-table-scroll {
+    max-height: 290px;
+    overflow-x: hidden;
+  }
+
+  .log-table {
+    width: 100%;
+    min-width: 0;
+    display: block;
+  }
+
+  .log-table thead {
+    display: none;
+  }
+
+  .log-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .log-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .log-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .log-table tbody td {
+    display: block;
+    padding: 0;
+    border: none;
+    width: auto;
+    min-width: 0;
+  }
+
+  .log-table tbody td.log-col-time {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .log-table tbody td.log-col-action {
+    margin-left: auto;
+  }
+
+  .log-table tbody td.log-col-detail {
+    flex: 0 0 100%;
+    width: 100%;
+    min-width: 0;
+    margin-top: 3px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--text);
+    word-break: break-word;
+  }
+
+  .log-table tbody td.log-empty-row {
+    flex: 0 0 100%;
+    width: 100%;
+    text-align: center;
+    padding: 16px 8px;
+  }
 }

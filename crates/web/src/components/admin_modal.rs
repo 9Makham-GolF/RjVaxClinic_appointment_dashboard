@@ -1,5 +1,5 @@
 use crate::storage::{
-    load_rate_limiter, now_unix_secs, save_rate_limiter, save_state, set_admin_unlocked,
+    load_rate_limiter, now_unix_secs, save_rate_limiter, save_state, set_auth_session, AuthSession,
 };
 use crate::sync::auto_sync_if_configured;
 use crate::webauthn::{authenticate_admin_passkey, is_webauthn_supported, AllowedPasskey};
@@ -25,9 +25,10 @@ pub fn AdminModal(
     set_open: WriteSignal<bool>,
     state: ReadSignal<ClinicState>,
     set_state: WriteSignal<ClinicState>,
-    set_is_admin: WriteSignal<bool>,
+    set_auth_session_sig: WriteSignal<AuthSession>,
     on_toast: Callback<String>,
 ) -> impl IntoView {
+    let (username, set_username) = create_signal("admin".to_string());
     let (password, set_password) = create_signal(String::new());
     let (totp_code, set_totp_code) = create_signal(String::new());
     let (error_msg, set_error_msg) = create_signal(Option::<String>::None);
@@ -83,8 +84,8 @@ pub fn AdminModal(
                         auto_sync_if_configured(st, on_toast);
                     }
 
-                    set_admin_unlocked(true);
-                    set_is_admin.set(true);
+                    set_auth_session(&AuthSession::Admin);
+                    set_auth_session_sig.set(AuthSession::Admin);
                     set_password.set(String::new());
                     set_totp_code.set(String::new());
                     set_error_msg.set(None);
@@ -116,79 +117,144 @@ pub fn AdminModal(
         }
 
         let st = state.get();
-        let pw_ok = verify_password(
-            &password.get(),
-            &st.admin_auth.username,
-            &st.admin_auth.password_hash,
-        );
+        let input_user = username.get().trim().to_lowercase();
+        let is_main_admin = input_user.is_empty() || input_user == st.admin_auth.username.to_lowercase();
 
-        let totp_step = if st.admin_auth.totp_enabled {
-            verify_totp_with_step(
-                &st.admin_auth.totp_secret_base32,
-                &totp_code.get(),
-                now_secs,
-                limiter.last_used_totp_step,
-            )
-        } else {
-            Some(limiter.last_used_totp_step)
-        };
+        if is_main_admin {
+            let pw_ok = verify_password(
+                &password.get(),
+                &st.admin_auth.username,
+                &st.admin_auth.password_hash,
+            );
 
-        if pw_ok && totp_step.is_some() {
-            limiter.reset_failures();
-            if let Some(step) = totp_step {
-                limiter.last_used_totp_step = step;
-            }
-            save_rate_limiter(&limiter);
-
-            let used_2fa = st.admin_auth.totp_enabled;
-            let mut synced_state = None;
-            set_state.update(|s| {
-                s.push_log(
-                    now_iso_bkk(),
-                    "admin",
-                    "LOGIN_PASSWORD",
-                    if used_2fa {
-                        "เข้าสู่ระบบ Admin ด้วยรหัสผ่าน + 2FA".to_string()
-                    } else {
-                        "เข้าสู่ระบบ Admin ด้วยรหัสผ่าน".to_string()
-                    },
-                );
-                save_state(s);
-                synced_state = Some(s.clone());
-            });
-            if let Some(s) = synced_state {
-                auto_sync_if_configured(s, on_toast);
-            }
-
-            set_admin_unlocked(true);
-            set_is_admin.set(true);
-            set_password.set(String::new());
-            set_totp_code.set(String::new());
-            set_error_msg.set(None);
-            set_open.set(false);
-            on_toast.call("ปลดล็อกสิทธิ์ผู้ดูแลระบบแล้ว (ล็อกอัตโนมัติใน 15 นาที)".to_string());
-        } else {
-            limiter.record_failure(now_secs);
-            save_rate_limiter(&limiter);
-            set_error_msg.set(Some(if !pw_ok {
-                "รหัสผ่านผู้ดูแลระบบไม่ถูกต้อง".to_string()
+            let totp_step = if st.admin_auth.totp_enabled {
+                verify_totp_with_step(
+                    &st.admin_auth.totp_secret_base32,
+                    &totp_code.get(),
+                    now_secs,
+                    limiter.last_used_totp_step,
+                )
             } else {
-                "รหัส 2FA (TOTP) 6 หลักไม่ถูกต้องหรือถูกใช้งานไปแล้ว".to_string()
-            }));
+                Some(limiter.last_used_totp_step)
+            };
+
+            if pw_ok && totp_step.is_some() {
+                limiter.reset_failures();
+                if let Some(step) = totp_step {
+                    limiter.last_used_totp_step = step;
+                }
+                save_rate_limiter(&limiter);
+
+                let used_2fa = st.admin_auth.totp_enabled;
+                let mut synced_state = None;
+                set_state.update(|s| {
+                    s.push_log(
+                        now_iso_bkk(),
+                        "admin",
+                        "LOGIN_PASSWORD",
+                        if used_2fa {
+                            "เข้าสู่ระบบ Admin ด้วยรหัสผ่าน + 2FA".to_string()
+                        } else {
+                            "เข้าสู่ระบบ Admin ด้วยรหัสผ่าน".to_string()
+                        },
+                    );
+                    save_state(s);
+                    synced_state = Some(s.clone());
+                });
+                if let Some(s) = synced_state {
+                    auto_sync_if_configured(s, on_toast);
+                }
+
+                set_auth_session(&AuthSession::Admin);
+                set_auth_session_sig.set(AuthSession::Admin);
+                set_password.set(String::new());
+                set_totp_code.set(String::new());
+                set_error_msg.set(None);
+                set_open.set(false);
+                on_toast.call("ปลดล็อกสิทธิ์ผู้ดูแลระบบแล้ว (ล็อกอัตโนมัติใน 15 นาที)".to_string());
+            } else {
+                limiter.record_failure(now_secs);
+                save_rate_limiter(&limiter);
+                set_error_msg.set(Some(if !pw_ok {
+                    "รหัสผ่านผู้ดูแลระบบไม่ถูกต้อง".to_string()
+                } else {
+                    "รหัส 2FA (TOTP) 6 หลักไม่ถูกต้องหรือถูกใช้งานไปแล้ว".to_string()
+                }));
+            }
+        } else {
+            // Assistant Admin login flow
+            let found = st
+                .admin_auth
+                .assistants
+                .iter()
+                .find(|a| a.username == input_user)
+                .cloned();
+
+            match found {
+                None => {
+                    limiter.record_failure(now_secs);
+                    save_rate_limiter(&limiter);
+                    set_error_msg.set(Some("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง".to_string()));
+                }
+                Some(asst) if !asst.enabled => {
+                    set_error_msg.set(Some("บัญชีผู้ช่วยผู้ดูแลระบบนี้ถูกระงับสิทธิ์อยู่".to_string()));
+                }
+                Some(asst) => {
+                    let pw_ok = verify_password(&password.get(), &asst.username, &asst.password_hash);
+                    if pw_ok {
+                        limiter.reset_failures();
+                        save_rate_limiter(&limiter);
+
+                        let uname = asst.username.clone();
+                        let dname = asst.display_name.clone();
+                        let mut synced_state = None;
+                        set_state.update(|s| {
+                            s.record_assistant_login(&uname, now_iso_bkk());
+                            save_state(s);
+                            synced_state = Some(s.clone());
+                        });
+                        if let Some(s) = synced_state {
+                            auto_sync_if_configured(s, on_toast);
+                        }
+
+                        let sess = AuthSession::Assistant {
+                            username: uname,
+                            display_name: dname.clone(),
+                        };
+                        set_auth_session(&sess);
+                        set_auth_session_sig.set(sess);
+                        set_password.set(String::new());
+                        set_totp_code.set(String::new());
+                        set_error_msg.set(None);
+                        set_open.set(false);
+                        on_toast.call(format!(
+                            "เข้าสู่ระบบผู้ช่วยผู้ดูแลระบบ ({dname}) สำเร็จ — จัดการวันหยุดและวันเปิดเฉพาะกิจได้"
+                        ));
+                    } else {
+                        limiter.record_failure(now_secs);
+                        save_rate_limiter(&limiter);
+                        set_error_msg.set(Some("ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง".to_string()));
+                    }
+                }
+            }
         }
     };
 
     view! {
         {move || open.get().then(|| {
             let st = state.get();
+            let is_main_admin_input = move || {
+                let u = username.get().trim().to_lowercase();
+                u.is_empty() || u == "admin"
+            };
             let need_totp = st.admin_auth.totp_enabled;
             let has_passkeys = st.admin_auth.passkeys.iter().any(|p| p.enabled) && is_webauthn_supported();
             view! {
                 <div class="modal-backdrop" on:click=move |_| set_open.set(false)>
                     <div class="modal-card" on:click=move |ev| ev.stop_propagation()>
-                        <h2 style="margin: 0 0 6px; font-size: 19px;">"เข้าสู่ระบบผู้ดูแล (Admin)"</h2>
+                        <h2 style="margin: 0 0 6px; font-size: 19px;">"เข้าสู่ระบบผู้ดูแล / ผู้ช่วย"</h2>
                         <p class="muted" style="margin: 0 0 14px;">
-                            "สำหรับจัดการวันหยุดราชการ วันเปิดเฉพาะกิจ และการตั้งค่าคลินิกเท่านั้น"
+                            "ผู้ดูแลระบบหลัก (admin) จัดการได้ทุกส่วน • ผู้ช่วยผู้ดูแลระบบช่วยเพิ่มหรือปรับวันหยุดและวันเปิดเฉพาะกิจได้"
                         </p>
 
                         {move || error_msg.get().map(|m| view! { <div class="alert-error">{m}</div> })}
@@ -203,15 +269,26 @@ pub fn AdminModal(
                                 {move || if passkey_busy.get() {
                                     "กำลังรอยืนยันสแกนนิ้ว / ใบหน้า / Passkey..."
                                 } else {
-                                    "🔐 เข้าสู่ระบบด้วย Passkey / สแกนนิ้ว / ใบหน้า"
+                                    "🔐 เข้าสู่ระบบ Admin ด้วย Passkey / สแกนนิ้ว / ใบหน้า"
                                 }}
                             </button>
-                            <div class="auth-divider"><span>"หรือเข้าสู่ระบบด้วยรหัสผ่าน"</span></div>
+                            <div class="auth-divider"><span>"หรือเข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน"</span></div>
                         })}
 
                         <form on:submit=submit>
                             <div class="field" style="margin-bottom: 12px;">
-                                <label>"รหัสผ่านผู้ดูแลระบบ (admin)"</label>
+                                <label>"ชื่อผู้ใช้ (admin หรือชื่อผู้ใช้ผู้ช่วย)"</label>
+                                <input
+                                    type="text"
+                                    autocomplete="username"
+                                    placeholder="admin"
+                                    prop:value=username
+                                    on:input=move |ev| set_username.set(event_target_value(&ev))
+                                />
+                            </div>
+
+                            <div class="field" style="margin-bottom: 12px;">
+                                <label>"รหัสผ่าน"</label>
                                 <input
                                     type="password"
                                     autocomplete="current-password"
@@ -221,7 +298,7 @@ pub fn AdminModal(
                                 />
                             </div>
 
-                            {need_totp.then(|| view! {
+                            {move || (need_totp && is_main_admin_input()).then(|| view! {
                                 <div class="field" style="margin-bottom: 14px;">
                                     <label>"รหัส 2FA (Google / Microsoft Authenticator 6 หลัก)"</label>
                                     <input
@@ -238,7 +315,7 @@ pub fn AdminModal(
 
                             <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px;">
                                 <button type="button" class="btn" on:click=move |_| set_open.set(false)>"ยกเลิก"</button>
-                                <button type="submit" class="btn btn-primary">"ปลดล็อกสิทธิ์"</button>
+                                <button type="submit" class="btn btn-primary">"เข้าสู่ระบบ"</button>
                             </div>
                         </form>
                     </div>

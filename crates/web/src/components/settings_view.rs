@@ -1,3 +1,4 @@
+use crate::components::confirm_modal::ConfirmRequest;
 use crate::storage::{
     clear_gh_token, copy_text, load_gh_token, now_unix_secs, save_gh_token, save_state,
     touch_admin_session,
@@ -41,6 +42,7 @@ pub fn SettingsView(
     state: ReadSignal<ClinicState>,
     set_state: WriteSignal<ClinicState>,
     is_admin: ReadSignal<bool>,
+    ask_confirm: Callback<ConfirmRequest>,
     on_toast: Callback<String>,
 ) -> impl IntoView {
     let (gh_token, set_gh_token) = create_signal(load_gh_token());
@@ -51,6 +53,11 @@ pub fn SettingsView(
     // Passkey & Biometrics enrollment signals
     let (passkey_label, set_passkey_label) = create_signal(String::new());
     let (passkey_busy, set_passkey_busy) = create_signal(false);
+
+    // Assistant Admin enrollment signals
+    let (asst_user, set_asst_user) = create_signal(String::new());
+    let (asst_name, set_asst_name) = create_signal(String::new());
+    let (asst_pw, set_asst_pw) = create_signal(String::new());
 
     // 2FA TOTP Enrollment Wizard signals
     let (totp_setup_secret, set_totp_setup_secret) = create_signal(Option::<String>::None);
@@ -94,10 +101,18 @@ pub fn SettingsView(
     };
 
     let clear_token = move |_| {
-        touch_admin_session();
-        clear_gh_token();
-        set_gh_token.set(String::new());
-        on_toast.call("ล้าง GitHub Token ออกจากเครื่องนี้แล้ว".to_string());
+        ask_confirm.call(ConfirmRequest {
+            title: "ยืนยันการล้าง GitHub Token".to_string(),
+            message: "ต้องการล้าง GitHub Fine-Grained PAT ออกจากเครื่องนี้หรือไม่? หลังล้างแล้วเครื่องนี้จะไม่สามารถซิงค์ข้อมูลขึ้น GitHub อัตโนมัติได้จนกว่าจะกรอกใหม่".to_string(),
+            confirm_label: "ยืนยันล้าง Token".to_string(),
+            is_danger: true,
+            on_confirm: Callback::new(move |_| {
+                touch_admin_session();
+                clear_gh_token();
+                set_gh_token.set(String::new());
+                on_toast.call("ล้าง GitHub Token ออกจากเครื่องนี้แล้ว".to_string());
+            }),
+        });
     };
 
     let change_password = move |_| {
@@ -123,6 +138,40 @@ pub fn SettingsView(
         on_toast.call("เปลี่ยนรหัสผ่าน Admin แล้ว".to_string());
         if let Some(st) = synced_state {
             auto_sync_if_configured(st, on_toast);
+        }
+    };
+
+    let add_assistant = move |_| {
+        touch_admin_session();
+        let u = asst_user.get();
+        let n = asst_name.get();
+        let pw = asst_pw.get();
+        if let Err(msg) = validate_password_strength(&pw) {
+            on_toast.call(msg.to_string());
+            return;
+        }
+        let clean_u = u.trim().to_lowercase();
+        let pw_hash = hash_password(&pw, &clean_u);
+        let mut res = Ok(());
+        let mut synced_state = None;
+        set_state.update(|st| {
+            res = st.add_assistant(&clean_u, &n, pw_hash.clone(), now_iso_bkk());
+            if res.is_ok() {
+                save_state(st);
+                synced_state = Some(st.clone());
+            }
+        });
+        match res {
+            Ok(()) => {
+                set_asst_user.set(String::new());
+                set_asst_name.set(String::new());
+                set_asst_pw.set(String::new());
+                on_toast.call("เพิ่มผู้ช่วยผู้ดูแลระบบเรียบร้อยแล้ว".to_string());
+                if let Some(st) = synced_state {
+                    auto_sync_if_configured(st, on_toast);
+                }
+            }
+            Err(e) => on_toast.call(e.to_string()),
         }
     };
 
@@ -218,24 +267,32 @@ pub fn SettingsView(
     };
 
     let disable_totp = move |_| {
-        touch_admin_session();
-        let mut synced_state = None;
-        set_state.update(|st| {
-            st.admin_auth.totp_enabled = false;
-            st.push_log(
-                now_iso_bkk(),
-                "admin",
-                "DISABLE_2FA",
-                "ปิดใช้งาน 2FA (Authenticator TOTP)".to_string(),
-            );
-            save_state(st);
-            synced_state = Some(st.clone());
+        ask_confirm.call(ConfirmRequest {
+            title: "ยืนยันการปิดใช้งาน 2FA".to_string(),
+            message: "ต้องการปิดการยืนยันตัวตน 2 ชั้น (Authenticator TOTP) หรือไม่? หลังปิดแล้วการเข้าสู่ระบบด้วยรหัสผ่านจะไม่ต้องกรอกรหัส 6 หลัก".to_string(),
+            confirm_label: "ยืนยันปิด 2FA".to_string(),
+            is_danger: true,
+            on_confirm: Callback::new(move |_| {
+                touch_admin_session();
+                let mut synced_state = None;
+                set_state.update(|st| {
+                    st.admin_auth.totp_enabled = false;
+                    st.push_log(
+                        now_iso_bkk(),
+                        "admin",
+                        "DISABLE_2FA",
+                        "ปิดใช้งาน 2FA (Authenticator TOTP)".to_string(),
+                    );
+                    save_state(st);
+                    synced_state = Some(st.clone());
+                });
+                set_totp_setup_secret.set(None);
+                on_toast.call("ปิดใช้งาน 2FA แล้ว".to_string());
+                if let Some(st) = synced_state {
+                    auto_sync_if_configured(st, on_toast);
+                }
+            }),
         });
-        set_totp_setup_secret.set(None);
-        on_toast.call("ปิดใช้งาน 2FA แล้ว".to_string());
-        if let Some(st) = synced_state {
-            auto_sync_if_configured(st, on_toast);
-        }
     };
 
     view! {
@@ -274,16 +331,192 @@ pub fn SettingsView(
                 </button>
             </div>
             <p class="muted" style="margin-top: 10px; margin-bottom: 0;">
-                "ระบบสำรองข้อมูลอัตโนมัติในโฟลเดอร์ backups/ บน GitHub ทุกสัปดาห์ และแยกไฟล์ข้อมูลคลินิกออกจากโค้ดโปรแกรม ทำให้การอัปเดตเวอร์ชันใหม่จะไม่ทับวันหยุด อุปกรณ์ Admin หรือ 2FA ที่ตั้งค่าไว้"
+                "ระบบสำรองข้อมูลอัตโนมัติในโฟลเดอร์ backups/ บน GitHub ทุกสัปดาห์ และแยกไฟล์ข้อมูลคลินิกออกจากโค้ดโปรแกรม ทำให้การอัปเดตเวอร์ชันใหม่จะไม่ทับวันหยุด อุปกรณ์ Admin ผู้ช่วย หรือ 2FA ที่ตั้งค่าไว้"
             </p>
             {move || (!is_admin.get()).then(|| view! {
                 <p class="muted" style="margin-top: 8px; margin-bottom: 0;">
-                    "ปลดล็อกสิทธิ์ผู้ดูแลระบบเพื่อจัดการอุปกรณ์ Admin ลงทะเบียน Passkey / Biometrics ตั้งค่า 2FA หรือเปิด Auto-Sync"
+                    "เฉพาะผู้ดูแลระบบหลัก (Admin) เท่านั้นที่สามารถจัดการอุปกรณ์ ผู้ช่วยผู้ดูแลระบบ ตั้งค่า 2FA หรือเปิด Auto-Sync ได้"
                 </p>
             })}
         </div>
 
         {move || is_admin.get().then(|| view! {
+            // Assistant Admins Management Card
+            <div class="card">
+                <div class="controls-row" style="align-items: center; margin-bottom: 6px;">
+                    <div>
+                        <h2 class="card-title" style="margin: 0 0 2px;">"จัดการผู้ช่วยผู้ดูแลระบบ (Assistant Admins)"</h2>
+                        <div class="muted">"ผู้ช่วยสามารถเข้าสู่ระบบเพื่อเพิ่ม ระงับ หรือปรับวันหยุดและวันเปิดเฉพาะกิจได้เท่านั้น (ไม่สามารถแก้ไขตั้งค่าความปลอดภัย)"</div>
+                    </div>
+                </div>
+
+                <div class="controls-row" style="margin: 12px 0 14px; padding: 12px; border-radius: 12px; background: var(--surface-subtle);">
+                    <div class="field">
+                        <label>"ชื่อผู้ใช้ (ภาษาอังกฤษ 3–32 ตัว)"</label>
+                        <input
+                            type="text"
+                            maxlength="32"
+                            placeholder="เช่น nurse01"
+                            prop:value=asst_user
+                            on:input=move |ev| set_asst_user.set(event_target_value(&ev))
+                        />
+                    </div>
+                    <div class="field" style="flex: 1;">
+                        <label>"ชื่อ-นามสกุลที่แสดง"</label>
+                        <input
+                            type="text"
+                            maxlength="60"
+                            placeholder="เช่น พว.สมศรี ใจดี"
+                            prop:value=asst_name
+                            on:input=move |ev| set_asst_name.set(event_target_value(&ev))
+                        />
+                    </div>
+                    <div class="field" style="flex: 1;">
+                        <label>"รหัสผ่าน (≥10 ตัว, พิมพ์ใหญ่/เล็ก/ตัวเลข)"</label>
+                        <input
+                            type="password"
+                            placeholder="ตั้งรหัสผ่านให้ผู้ช่วย"
+                            prop:value=asst_pw
+                            on:input=move |ev| set_asst_pw.set(event_target_value(&ev))
+                        />
+                    </div>
+                    <button class="btn btn-primary" on:click=add_assistant>"+ เพิ่มผู้ช่วย"</button>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>"ผู้ช่วย / ชื่อผู้ใช้"</th>
+                                <th>"สถานะ"</th>
+                                <th>"เพิ่มเมื่อ / เข้าใช้ล่าสุด"</th>
+                                <th style="text-align:right;">"จัดการสิทธิ์"</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {move || {
+                                let list = state.get().admin_auth.assistants;
+                                if list.is_empty() {
+                                    view! {
+                                        <tr>
+                                            <td colspan="4" class="muted" style="text-align:center; padding: 14px;">
+                                                "ยังไม่มีบัญชีผู้ช่วยผู้ดูแลระบบ"
+                                            </td>
+                                        </tr>
+                                    }.into_view()
+                                } else {
+                                    list.into_iter().map(|a| {
+                                        let u_toggle = a.username.clone();
+                                        let u_del = a.username.clone();
+                                        let n_toggle = a.display_name.clone();
+                                        let n_del = a.display_name.clone();
+                                        let enabled = a.enabled;
+                                        let last_login = a
+                                            .last_login_at
+                                            .clone()
+                                            .unwrap_or_else(|| "ยังไม่เคยเข้าสู่ระบบ".to_string());
+                                        view! {
+                                            <tr class=if enabled { "" } else { "row-suspended" }>
+                                                <td>
+                                                    <div class="date-main">{a.display_name}</div>
+                                                    <div class="muted" style="font-size: 12px;">{"Username: "}{a.username}</div>
+                                                </td>
+                                                <td>
+                                                    {if enabled {
+                                                        view! { <span class="badge badge-ok">"เปิดใช้งาน"</span> }.into_view()
+                                                    } else {
+                                                        view! { <span class="badge badge-shift">"ระงับสิทธิ์"</span> }.into_view()
+                                                    }}
+                                                </td>
+                                                <td class="date-iso" style="font-size: 12px;">
+                                                    <div>{"เพิ่มเมื่อ: "}{a.created_at}</div>
+                                                    <div class="muted">{"ล่าสุด: "}{last_login}</div>
+                                                </td>
+                                                <td style="text-align:right; white-space: nowrap;">
+                                                    <button
+                                                        class="btn btn-sm"
+                                                        style="margin-right: 6px;"
+                                                        on:click=move |_| {
+                                                            let uname = u_toggle.clone();
+                                                            if !enabled {
+                                                                touch_admin_session();
+                                                                let mut synced_state = None;
+                                                                set_state.update(|st| {
+                                                                    st.toggle_assistant_enabled(&uname, now_iso_bkk());
+                                                                    save_state(st);
+                                                                    synced_state = Some(st.clone());
+                                                                });
+                                                                on_toast.call("เปิดสิทธิ์ผู้ช่วยผู้ดูแลระบบแล้ว".to_string());
+                                                                if let Some(st) = synced_state {
+                                                                    auto_sync_if_configured(st, on_toast);
+                                                                }
+                                                            } else {
+                                                                let uname_ok = uname.clone();
+                                                                ask_confirm.call(ConfirmRequest {
+                                                                    title: "ยืนยันการระงับสิทธิ์ผู้ช่วย".to_string(),
+                                                                    message: format!(
+                                                                        "ต้องการระงับสิทธิ์บัญชีผู้ช่วย \"{}\" ({}) ชั่วคราวหรือไม่?",
+                                                                        n_toggle, uname
+                                                                    ),
+                                                                    confirm_label: "ยืนยันระงับสิทธิ์".to_string(),
+                                                                    is_danger: true,
+                                                                    on_confirm: Callback::new(move |_| {
+                                                                        touch_admin_session();
+                                                                        let mut synced_state = None;
+                                                                        set_state.update(|st| {
+                                                                            st.toggle_assistant_enabled(&uname_ok, now_iso_bkk());
+                                                                            save_state(st);
+                                                                            synced_state = Some(st.clone());
+                                                                        });
+                                                                        on_toast.call("ระงับสิทธิ์ผู้ช่วยผู้ดูแลระบบแล้ว".to_string());
+                                                                        if let Some(st) = synced_state {
+                                                                            auto_sync_if_configured(st, on_toast);
+                                                                        }
+                                                                    }),
+                                                                });
+                                                            }
+                                                        }
+                                                    >{if enabled { "ระงับ" } else { "เปิดใช้" }}</button>
+                                                    <button
+                                                        class="btn btn-sm btn-danger"
+                                                        on:click=move |_| {
+                                                            let uname = u_del.clone();
+                                                            let uname_ok = u_del.clone();
+                                                            ask_confirm.call(ConfirmRequest {
+                                                                title: "ยืนยันการลบบัญชีผู้ช่วย".to_string(),
+                                                                message: format!(
+                                                                    "ต้องการลบบัญชีผู้ช่วย \"{}\" ({}) ออกจากระบบถาวรหรือไม่?",
+                                                                    n_del, uname
+                                                                ),
+                                                                confirm_label: "ยืนยันลบ".to_string(),
+                                                                is_danger: true,
+                                                                on_confirm: Callback::new(move |_| {
+                                                                    touch_admin_session();
+                                                                    let mut synced_state = None;
+                                                                    set_state.update(|st| {
+                                                                        st.remove_assistant(&uname_ok, now_iso_bkk());
+                                                                        save_state(st);
+                                                                        synced_state = Some(st.clone());
+                                                                    });
+                                                                    on_toast.call("ลบบัญชีผู้ช่วยผู้ดูแลระบบแล้ว".to_string());
+                                                                    if let Some(st) = synced_state {
+                                                                        auto_sync_if_configured(st, on_toast);
+                                                                    }
+                                                                }),
+                                                            });
+                                                        }
+                                                    >"ลบ"</button>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }).collect_view()
+                                }
+                            }}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
             // Admin Device Management + Passkey & Biometrics Card
             <div class="card">
                 <div class="controls-row" style="align-items: center; margin-bottom: 8px;">
@@ -308,7 +541,7 @@ pub fn SettingsView(
                 </div>
 
                 <p class="muted" style="margin-top: 4px; margin-bottom: 12px;">
-                    "เฉพาะอุปกรณ์ที่มีกุญแจส่วนตัว (Private Key) ตรงกับ Public Key ที่ลงทะเบียนและมีสถานะ \"เปิดใช้งาน\" เท่านั้นจึงจะเข้าสู่ระบบได้ หากระงับหรือถอนสิทธิ์ อุปกรณ์นั้นจะถูกบล็อกทันทีทุกเครื่อง (หมายเหตุ: หากใช้ Passkey ที่ผูกกับบัญชี Google/Apple เดียวกัน ระบบจะแชร์เฉพาะระหว่างอุปกรณ์ในบัญชีของคุณเองเท่านั้น)"
+                    "เฉพาะอุปกรณ์ที่มีกุญแจส่วนตัว (Private Key) ตรงกับ Public Key ที่ลงทะเบียนและมีสถานะ \"เปิดใช้งาน\" เท่านั้นจึงจะเข้าสู่ระบบได้ หากระงับหรือถอนสิทธิ์ อุปกรณ์นั้นจะถูกบล็อกทันทีทุกเครื่อง"
                 </p>
 
                 <div class="controls-row" style="margin-bottom: 14px;">
@@ -360,6 +593,8 @@ pub fn SettingsView(
                                     list.into_iter().map(|pk| {
                                         let pk_id_toggle = pk.id.clone();
                                         let pk_id_del = pk.id.clone();
+                                        let pk_label_toggle = pk.label.clone();
+                                        let pk_label_del = pk.label.clone();
                                         let enabled = pk.enabled;
                                         let has_spki = !pk.public_key_spki.is_empty();
                                         let dev_info = if pk.device_info.is_empty() {
@@ -372,7 +607,7 @@ pub fn SettingsView(
                                             .clone()
                                             .unwrap_or_else(|| "ยังไม่เคยใช้เข้าสู่ระบบ".to_string());
                                         view! {
-                                            <tr>
+                                            <tr class=if enabled { "" } else { "row-suspended" }>
                                                 <td>
                                                     <div class="date-main">{pk.label}</div>
                                                     <div class="muted" style="font-size: 12px;">
@@ -401,23 +636,43 @@ pub fn SettingsView(
                                                         class="btn btn-sm"
                                                         style="margin-right: 6px;"
                                                         on:click=move |_| {
-                                                            touch_admin_session();
-                                                            let mut synced_state = None;
-                                                            let mut toggled = None;
-                                                            set_state.update(|st| {
-                                                                toggled = st.toggle_passkey_enabled(&pk_id_toggle, now_iso_bkk());
-                                                                save_state(st);
-                                                                synced_state = Some(st.clone());
-                                                            });
-                                                            if let Some(is_on) = toggled {
-                                                                on_toast.call(if is_on {
-                                                                    "เปิดสิทธิ์อุปกรณ์แล้ว".to_string()
-                                                                } else {
-                                                                    "ระงับสิทธิ์อุปกรณ์แล้ว".to_string()
+                                                            let pid = pk_id_toggle.clone();
+                                                            if !enabled {
+                                                                touch_admin_session();
+                                                                let mut synced_state = None;
+                                                                set_state.update(|st| {
+                                                                    st.toggle_passkey_enabled(&pid, now_iso_bkk());
+                                                                    save_state(st);
+                                                                    synced_state = Some(st.clone());
                                                                 });
-                                                            }
-                                                            if let Some(st) = synced_state {
-                                                                auto_sync_if_configured(st, on_toast);
+                                                                on_toast.call("เปิดสิทธิ์อุปกรณ์แล้ว".to_string());
+                                                                if let Some(st) = synced_state {
+                                                                    auto_sync_if_configured(st, on_toast);
+                                                                }
+                                                            } else {
+                                                                let pid_ok = pid.clone();
+                                                                ask_confirm.call(ConfirmRequest {
+                                                                    title: "ยืนยันการระงับสิทธิ์อุปกรณ์".to_string(),
+                                                                    message: format!(
+                                                                        "ต้องการระงับสิทธิ์เข้าสู่ระบบของอุปกรณ์ \"{}\" ชั่วคราวหรือไม่?",
+                                                                        pk_label_toggle
+                                                                    ),
+                                                                    confirm_label: "ยืนยันระงับสิทธิ์".to_string(),
+                                                                    is_danger: true,
+                                                                    on_confirm: Callback::new(move |_| {
+                                                                        touch_admin_session();
+                                                                        let mut synced_state = None;
+                                                                        set_state.update(|st| {
+                                                                            st.toggle_passkey_enabled(&pid_ok, now_iso_bkk());
+                                                                            save_state(st);
+                                                                            synced_state = Some(st.clone());
+                                                                        });
+                                                                        on_toast.call("ระงับสิทธิ์อุปกรณ์แล้ว".to_string());
+                                                                        if let Some(st) = synced_state {
+                                                                            auto_sync_if_configured(st, on_toast);
+                                                                        }
+                                                                    }),
+                                                                });
                                                             }
                                                         }
                                                     >
@@ -426,17 +681,29 @@ pub fn SettingsView(
                                                     <button
                                                         class="btn btn-sm btn-danger"
                                                         on:click=move |_| {
-                                                            touch_admin_session();
-                                                            let mut synced_state = None;
-                                                            set_state.update(|st| {
-                                                                st.remove_passkey(&pk_id_del, now_iso_bkk());
-                                                                save_state(st);
-                                                                synced_state = Some(st.clone());
+                                                            let pid_ok = pk_id_del.clone();
+                                                            ask_confirm.call(ConfirmRequest {
+                                                                title: "ยืนยันการถอนสิทธิ์อุปกรณ์".to_string(),
+                                                                message: format!(
+                                                                    "ต้องการถอนสิทธิ์ Passkey ของอุปกรณ์ \"{}\" ออกจากระบบถาวรหรือไม่?",
+                                                                    pk_label_del
+                                                                ),
+                                                                confirm_label: "ยืนยันถอนสิทธิ์".to_string(),
+                                                                is_danger: true,
+                                                                on_confirm: Callback::new(move |_| {
+                                                                    touch_admin_session();
+                                                                    let mut synced_state = None;
+                                                                    set_state.update(|st| {
+                                                                        st.remove_passkey(&pid_ok, now_iso_bkk());
+                                                                        save_state(st);
+                                                                        synced_state = Some(st.clone());
+                                                                    });
+                                                                    on_toast.call("ถอนสิทธิ์อุปกรณ์ออกแล้ว".to_string());
+                                                                    if let Some(st) = synced_state {
+                                                                        auto_sync_if_configured(st, on_toast);
+                                                                    }
+                                                                }),
                                                             });
-                                                            on_toast.call("ถอนสิทธิ์อุปกรณ์ออกแล้ว".to_string());
-                                                            if let Some(st) = synced_state {
-                                                                auto_sync_if_configured(st, on_toast);
-                                                            }
                                                         }
                                                     >"ถอนสิทธิ์"</button>
                                                 </td>
@@ -545,7 +812,7 @@ pub fn SettingsView(
             <div class="card">
                 <h2 class="card-title">"Auto-Sync ข้ามอุปกรณ์ทั้งหมดอัตโนมัติ (Admin)"</h2>
                 <p class="muted" style="margin-top: 0;">
-                    "ทุกอุปกรณ์ (คอมพิวเตอร์และมือถือ) จะดึงข้อมูลล่าสุดจาก GitHub อัตโนมัติทันทีที่เปิดแอปและทุก 60 วินาที เมื่อกรอก GitHub Fine-Grained PAT ด้านล่างครั้งเดียว ระบบจะจำไว้ในเครื่องนี้ (ไม่หายเมื่อออกจากระบบหรือปิดแอป) และซิงค์ทุกการแก้ไขวันหยุด รายการอุปกรณ์ Admin หรือ 2FA ข้ามอุปกรณ์ให้อัตโนมัติ"
+                    "ทุกอุปกรณ์ (คอมพิวเตอร์และมือถือ) จะดึงข้อมูลล่าสุดจาก GitHub อัตโนมัติทันทีที่เปิดแอปและทุก 60 วินาที เมื่อกรอก GitHub Fine-Grained PAT ด้านล่างครั้งเดียว ระบบจะจำไว้ในเครื่องนี้ (ไม่หายเมื่อออกจากระบบหรือปิดแอป) และซิงค์ทุกการแก้ไขวันหยุด อุปกรณ์ Admin ผู้ช่วย หรือ 2FA ข้ามอุปกรณ์ให้อัตโนมัติ"
                 </p>
                 <div class="controls-row">
                     <div class="field" style="flex: 1;">
@@ -587,7 +854,7 @@ pub fn SettingsView(
                     </span>
                 </div>
                 <div class="table-wrap log-table-scroll">
-                    <table>
+                    <table class="log-table">
                         <thead>
                             <tr>
                                 <th>"เวลา"</th>
@@ -605,7 +872,7 @@ pub fn SettingsView(
                                     .collect();
                                 if holiday_logs.is_empty() {
                                     view! {
-                                        <tr>
+                                        <tr class="log-empty-row">
                                             <td colspan="3" class="muted" style="text-align:center; padding: 14px;">
                                                 "ยังไม่มีประวัติการแก้ไขวันหยุด"
                                             </td>
@@ -614,9 +881,9 @@ pub fn SettingsView(
                                 } else {
                                     holiday_logs.into_iter().map(|log| view! {
                                         <tr>
-                                            <td class="date-iso">{log.timestamp}</td>
-                                            <td><span class="badge badge-admin">{log.action}</span></td>
-                                            <td>{log.detail}</td>
+                                            <td class="date-iso log-col-time">{log.timestamp}</td>
+                                            <td class="log-col-action"><span class="badge badge-admin">{log.action}</span></td>
+                                            <td class="log-col-detail">{log.detail}</td>
                                         </tr>
                                     }).collect_view()
                                 }
@@ -644,7 +911,7 @@ pub fn SettingsView(
                     </span>
                 </div>
                 <div class="table-wrap log-table-scroll">
-                    <table>
+                    <table class="log-table">
                         <thead>
                             <tr>
                                 <th>"เวลา"</th>
@@ -662,7 +929,7 @@ pub fn SettingsView(
                                     .collect();
                                 if sys_logs.is_empty() {
                                     view! {
-                                        <tr>
+                                        <tr class="log-empty-row">
                                             <td colspan="3" class="muted" style="text-align:center; padding: 14px;">
                                                 "ยังไม่มีประวัติการแก้ไขระบบ"
                                             </td>
@@ -671,9 +938,9 @@ pub fn SettingsView(
                                 } else {
                                     sys_logs.into_iter().map(|log| view! {
                                         <tr>
-                                            <td class="date-iso">{log.timestamp}</td>
-                                            <td><span class="badge badge-shift">{log.action}</span></td>
-                                            <td>{log.detail}</td>
+                                            <td class="date-iso log-col-time">{log.timestamp}</td>
+                                            <td class="log-col-action"><span class="badge badge-shift">{log.action}</span></td>
+                                            <td class="log-col-detail">{log.detail}</td>
                                         </tr>
                                     }).collect_view()
                                 }
@@ -696,7 +963,7 @@ pub fn SettingsView(
                     </span>
                 </div>
                 <div class="table-wrap log-table-scroll">
-                    <table>
+                    <table class="log-table">
                         <thead>
                             <tr>
                                 <th>"เวลา"</th>
@@ -714,7 +981,7 @@ pub fn SettingsView(
                                     .collect();
                                 if login_logs.is_empty() {
                                     view! {
-                                        <tr>
+                                        <tr class="log-empty-row">
                                             <td colspan="3" class="muted" style="text-align:center; padding: 14px;">
                                                 "ยังไม่มีประวัติการเข้าสู่ระบบ"
                                             </td>
@@ -723,9 +990,9 @@ pub fn SettingsView(
                                 } else {
                                     login_logs.into_iter().map(|log| view! {
                                         <tr>
-                                            <td class="date-iso">{log.timestamp}</td>
-                                            <td><span class="badge badge-ok">{log.action}</span></td>
-                                            <td>{log.detail}</td>
+                                            <td class="date-iso log-col-time">{log.timestamp}</td>
+                                            <td class="log-col-action"><span class="badge badge-ok">{log.action}</span></td>
+                                            <td class="log-col-detail">{log.detail}</td>
                                         </tr>
                                     }).collect_view()
                                 }

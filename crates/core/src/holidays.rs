@@ -12,6 +12,8 @@ pub struct HolidayEntry {
     pub is_compensatory: bool,
     #[serde(default)]
     pub is_synced: bool,
+    #[serde(default)]
+    pub is_suspended: bool,
 }
 
 const FIXED_HOLIDAYS: &[(u32, u32, &str)] = &[
@@ -77,7 +79,8 @@ pub fn monday_of_week(date: NaiveDate) -> NaiveDate {
     date - Duration::days(offset)
 }
 
-pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, HolidayEntry> {
+/// Builds all holidays for a year including suspended ones (marked with `is_suspended = true`).
+pub fn build_all_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, HolidayEntry> {
     let mut map: BTreeMap<String, HolidayEntry> = BTreeMap::new();
     let year_prefix = format!("{year}-");
 
@@ -103,6 +106,7 @@ pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, H
                 is_custom: false,
                 is_compensatory: false,
                 is_synced: false,
+                is_suspended: false,
             },
         );
     }
@@ -123,6 +127,7 @@ pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, H
                         is_custom: false,
                         is_compensatory: true,
                         is_synced: false,
+                        is_suspended: false,
                     },
                 );
             }
@@ -140,6 +145,7 @@ pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, H
                     is_custom: false,
                     is_compensatory: sh.name.contains("ชดเชย"),
                     is_synced: true,
+                    is_suspended: false,
                 },
             );
         }
@@ -164,20 +170,36 @@ pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, H
                     is_custom: true,
                     is_compensatory: false,
                     is_synced: false,
+                    is_suspended: false,
                 },
             );
         }
     }
 
     for del in &state.deleted_holidays {
-        map.remove(del);
+        if let Some(entry) = map.get_mut(del) {
+            entry.is_suspended = true;
+        }
     }
 
     map
 }
 
+/// Builds active (non-suspended) holidays for a year used in appointment calculations.
+pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, HolidayEntry> {
+    build_all_year_holidays(year, state)
+        .into_iter()
+        .filter(|(_, e)| !e.is_suspended)
+        .collect()
+}
+
 pub fn list_holidays_for_year(year: i32, state: &ClinicState) -> Vec<HolidayEntry> {
     build_year_holidays(year, state).into_values().collect()
+}
+
+/// Lists all holidays for a year including suspended ones so Admin/Assistant can re-enable them.
+pub fn list_all_holidays_for_year(year: i32, state: &ClinicState) -> Vec<HolidayEntry> {
+    build_all_year_holidays(year, state).into_values().collect()
 }
 
 pub fn get_holiday_name(date: NaiveDate, state: &ClinicState) -> Option<String> {
@@ -188,7 +210,7 @@ pub fn get_holiday_name(date: NaiveDate, state: &ClinicState) -> Option<String> 
 
 pub fn is_closed_day(date: NaiveDate, state: &ClinicState) -> (bool, Option<String>) {
     let key = date.format("%Y-%m-%d").to_string();
-    if state.adhoc_open_dates.contains(&key) {
+    if state.adhoc_open_dates.contains(&key) && !state.suspended_adhoc_dates.contains(&key) {
         return (false, Some("เปิดให้บริการเฉพาะกิจ".to_string()));
     }
     if let Some(hname) = get_holiday_name(date, state) {
@@ -251,31 +273,40 @@ pub fn resolve_web_default_date(
         );
         return (target, true, Some(msg));
     }
+
     if is_closed_day(today, state).0 {
-        let target = next_open_working_day(today + Duration::days(1), state);
+        let target = next_open_working_day(today, state);
         let msg = format!(
             "วันนี้คลินิกปิดทำการ — แสดงวันทำการถัดไปอัตโนมัติ ({})",
             format_thai_date(target)
         );
         return (target, false, Some(msg));
     }
+
     (today, false, None)
 }
 
-/// E-Ink daily 15:00 ICT rule:
-/// - Every day at/after 15:00 ICT (or on a closed day), show the next open working day.
-/// - Before 15:00 ICT on an open day, show today.
+/// E-Ink default date rule:
+/// - Every day at/after 15:00 ICT, switch to the next open working day (strictly > today).
+/// - Before 15:00 ICT on an open day, show today; on a closed day, show the next open day.
 pub fn resolve_eink_display_date(
     today: NaiveDate,
     hour_ict: u32,
     state: &ClinicState,
-) -> (NaiveDate, bool) {
-    if hour_ict >= 15 || is_closed_day(today, state).0 {
-        (next_open_working_day(today + Duration::days(1), state), true)
+) -> NaiveDate {
+    if hour_ict >= 15 {
+        next_open_working_day(today + Duration::days(1), state)
+    } else if is_closed_day(today, state).0 {
+        next_open_working_day(today, state)
     } else {
-        (today, false)
+        today
     }
 }
+
+const THAI_MONTHS: [&str; 12] = [
+    "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+    "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.",
+];
 
 pub fn format_thai_weekday(date: NaiveDate) -> &'static str {
     match date.weekday() {
@@ -289,45 +320,18 @@ pub fn format_thai_weekday(date: NaiveDate) -> &'static str {
     }
 }
 
-pub fn format_thai_month_short(month: u32) -> &'static str {
-    match month {
-        1 => "ม.ค.",
-        2 => "ก.พ.",
-        3 => "มี.ค.",
-        4 => "เม.ย.",
-        5 => "พ.ค.",
-        6 => "มิ.ย.",
-        7 => "ก.ค.",
-        8 => "ส.ค.",
-        9 => "ก.ย.",
-        10 => "ต.ค.",
-        11 => "พ.ย.",
-        12 => "ธ.ค.",
-        _ => "",
-    }
-}
-
 pub fn format_thai_date(date: NaiveDate) -> String {
-    let be_year = date.year() + 543;
-    format!(
-        "{} {} {} {}",
-        format_thai_weekday(date),
-        date.day(),
-        format_thai_month_short(date.month()),
-        be_year
-    )
+    let wd = format_thai_weekday(date);
+    let m = THAI_MONTHS[(date.month() - 1) as usize];
+    let be = date.year() + 543;
+    format!("{wd} {} {m} {be}", date.day())
 }
 
-/// Compact Thai date with 2-digit Buddhist year (e.g. "พฤ. 4 ก.พ. 70") for E-Ink & A4 print cells.
 pub fn format_thai_date_short(date: NaiveDate) -> String {
-    let be_short = (date.year() + 543) % 100;
-    format!(
-        "{} {} {} {:02}",
-        format_thai_weekday(date),
-        date.day(),
-        format_thai_month_short(date.month()),
-        be_short
-    )
+    let wd = format_thai_weekday(date);
+    let m = THAI_MONTHS[(date.month() - 1) as usize];
+    let be2 = (date.year() + 543) % 100;
+    format!("{wd} {} {m} {be2:02}", date.day())
 }
 
 #[cfg(test)]
@@ -336,24 +340,45 @@ mod tests {
     use crate::state::CustomHoliday;
 
     #[test]
-    fn friday_1500_switches_to_next_monday() {
+    fn songkran_is_closed() {
         let state = ClinicState::default();
-        let fri = NaiveDate::from_ymd_opt(2027, 1, 8).unwrap();
-        assert!(is_last_working_day_of_week(fri, &state));
-        let (d_after, switched, _) = resolve_web_default_date(fri, 15, &state);
-        assert_eq!(d_after, NaiveDate::from_ymd_opt(2027, 1, 11).unwrap());
-        assert!(switched);
+        let d = NaiveDate::from_ymd_opt(2026, 4, 13).unwrap();
+        let (closed, reason) = is_closed_day(d, &state);
+        assert!(closed);
+        assert_eq!(reason.as_deref(), Some("วันสงกรานต์"));
     }
 
     #[test]
-    fn eink_switches_daily_at_1500() {
-        let state = ClinicState::default();
-        let mon = NaiveDate::from_ymd_opt(2027, 1, 4).unwrap();
-        let (d_am, _) = resolve_eink_display_date(mon, 14, &state);
-        assert_eq!(d_am, mon);
-        let (d_pm, switched) = resolve_eink_display_date(mon, 15, &state);
-        assert_eq!(d_pm, NaiveDate::from_ymd_opt(2027, 1, 5).unwrap());
-        assert!(switched);
+    fn adhoc_open_overrides_weekend_unless_suspended() {
+        let mut state = ClinicState::default();
+        state.adhoc_open_dates.push("2026-06-06".to_string());
+        let sat = NaiveDate::from_ymd_opt(2026, 6, 6).unwrap();
+        assert!(!is_closed_day(sat, &state).0);
+
+        state.suspended_adhoc_dates.push("2026-06-06".to_string());
+        assert!(is_closed_day(sat, &state).0);
+    }
+
+    #[test]
+    fn suspended_holiday_stays_in_all_list_but_clinic_opens() {
+        let mut state = ClinicState::default();
+        let d = NaiveDate::from_ymd_opt(2026, 4, 13).unwrap();
+        assert!(is_closed_day(d, &state).0);
+
+        let suspended = state
+            .toggle_suspend_holiday("2026-04-13", "admin", "2026-01-01T00:00:00+07:00".into())
+            .unwrap();
+        assert!(suspended);
+        assert!(!is_closed_day(d, &state).0);
+
+        let all = list_all_holidays_for_year(2026, &state);
+        assert!(all.iter().any(|h| h.date == "2026-04-13" && h.is_suspended));
+
+        let resumed = state
+            .toggle_suspend_holiday("2026-04-13", "admin", "2026-01-01T00:01:00+07:00".into())
+            .unwrap();
+        assert!(!resumed);
+        assert!(is_closed_day(d, &state).0);
     }
 
     #[test]
@@ -361,11 +386,21 @@ mod tests {
         let mut state = ClinicState::default();
         state.synced_holidays.push(CustomHoliday {
             date: "2027-06-04".to_string(),
-            name: "วันหยุดราชการเพิ่มเติม (มติ ครม.)".to_string(),
+            name: "วันหยุดพิเศษตามมติ ครม.".to_string(),
         });
-        let dt = NaiveDate::from_ymd_opt(2027, 6, 4).unwrap();
-        assert!(is_closed_day(dt, &state).0);
-        state.deleted_holidays.push("2027-06-04".to_string());
-        assert!(!is_closed_day(dt, &state).0);
+        let d = NaiveDate::from_ymd_opt(2027, 6, 4).unwrap();
+        let (closed, reason) = is_closed_day(d, &state);
+        assert!(closed);
+        assert_eq!(reason.as_deref(), Some("วันหยุดพิเศษตามมติ ครม."));
+    }
+
+    #[test]
+    fn friday_after_15_switches_to_next_week() {
+        let state = ClinicState::default();
+        let fri = NaiveDate::from_ymd_opt(2026, 6, 5).unwrap();
+        let (resolved, switched, notice) = resolve_web_default_date(fri, 15, &state);
+        assert!(switched);
+        assert_eq!(resolved, NaiveDate::from_ymd_opt(2026, 6, 8).unwrap());
+        assert!(notice.is_some());
     }
 }

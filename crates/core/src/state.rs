@@ -9,6 +9,7 @@ pub const MAX_SYNCED_HOLIDAYS: usize = 400;
 pub const MAX_ADHOC_DATES: usize = 200;
 pub const MAX_AUDIT_LOGS: usize = 200;
 pub const MAX_PASSKEYS: usize = 10;
+pub const MAX_ASSISTANTS: usize = 20;
 
 fn default_true() -> bool {
     true
@@ -57,6 +58,19 @@ pub struct PasskeyCredential {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
+pub struct AssistantUser {
+    pub username: String,
+    pub display_name: String,
+    pub password_hash: String,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    pub created_at: String,
+    #[serde(default)]
+    pub last_login_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct AdminAuthConfig {
     pub username: String,
     pub password_hash: String,
@@ -66,6 +80,8 @@ pub struct AdminAuthConfig {
     pub totp_secret_base32: String,
     #[serde(default)]
     pub passkeys: Vec<PasskeyCredential>,
+    #[serde(default)]
+    pub assistants: Vec<AssistantUser>,
 }
 
 impl Default for AdminAuthConfig {
@@ -76,6 +92,7 @@ impl Default for AdminAuthConfig {
             totp_enabled: false,
             totp_secret_base32: String::new(),
             passkeys: vec![],
+            assistants: vec![],
         }
     }
 }
@@ -89,6 +106,8 @@ pub struct ClinicState {
     pub balance_mode: String,
     #[serde(default)]
     pub adhoc_open_dates: Vec<String>,
+    #[serde(default)]
+    pub suspended_adhoc_dates: Vec<String>,
     #[serde(default)]
     pub synced_holidays: Vec<CustomHoliday>,
     #[serde(default)]
@@ -108,11 +127,12 @@ pub struct ClinicState {
 impl Default for ClinicState {
     fn default() -> Self {
         Self {
-            version: "4.1.2".to_string(),
+            version: "4.2.0".to_string(),
             updated_at: "2027-01-01T15:00:00+07:00".to_string(),
             clinic: DEFAULT_CLINIC_NAME.to_string(),
             balance_mode: "max_2".to_string(),
             adhoc_open_dates: vec![],
+            suspended_adhoc_dates: vec![],
             synced_holidays: vec![],
             last_holiday_sync: None,
             custom_added_holidays: vec![],
@@ -149,6 +169,31 @@ pub fn sanitize_label(input: &str, max_chars: usize) -> Result<String, &'static 
     Ok(cleaned)
 }
 
+pub fn sanitize_username(input: &str) -> Result<String, &'static str> {
+    let lower = input.trim().to_lowercase();
+    if lower.len() < 3 || lower.len() > 32 {
+        return Err("ชื่อผู้ใช้ต้องยาว 3–32 ตัวอักษร");
+    }
+    if lower == "admin" || lower == "system" {
+        return Err("ไม่สามารถใช้ชื่อผู้ใช้สงวน (admin / system) ได้");
+    }
+    if !lower
+        .chars()
+        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '-' || c == '.')
+    {
+        return Err("ชื่อผู้ใช้ใช้ได้เฉพาะ a-z, 0-9, _, -, . เท่านั้น");
+    }
+    Ok(lower)
+}
+
+fn actor_suffix(actor: &str) -> String {
+    if actor == "admin" || actor.is_empty() {
+        String::new()
+    } else {
+        format!(" (โดย {actor})")
+    }
+}
+
 impl ClinicState {
     pub fn from_json(json_str: &str) -> Result<Self, serde_json::Error> {
         serde_json::from_str(json_str)
@@ -180,6 +225,16 @@ impl ClinicState {
         name: &str,
         timestamp: String,
     ) -> Result<(), &'static str> {
+        self.add_holiday_by(date, name, "admin", timestamp)
+    }
+
+    pub fn add_holiday_by(
+        &mut self,
+        date: &str,
+        name: &str,
+        actor: &str,
+        timestamp: String,
+    ) -> Result<(), &'static str> {
         let valid_date = validate_iso_date(date)?;
         let valid_name = sanitize_label(name, MAX_HOLIDAY_NAME_LEN)?;
         if self.custom_added_holidays.len() >= MAX_CUSTOM_HOLIDAYS {
@@ -192,11 +247,12 @@ impl ClinicState {
             name: valid_name.clone(),
         });
         self.custom_added_holidays.sort_by(|a, b| a.date.cmp(&b.date));
+        let suf = actor_suffix(actor);
         self.push_log(
             timestamp,
-            "admin",
+            actor,
             "ADD_HOLIDAY",
-            format!("เพิ่มวันหยุด {valid_date}: {valid_name}"),
+            format!("เพิ่มวันหยุด {valid_date}: {valid_name}{suf}"),
         );
         Ok(())
     }
@@ -217,35 +273,139 @@ impl ClinicState {
         Ok(())
     }
 
+    /// Suspends or re-enables a holiday without deleting it from the list.
+    /// Returns `Ok(true)` if now suspended, `Ok(false)` if re-enabled.
+    pub fn toggle_suspend_holiday(
+        &mut self,
+        date: &str,
+        actor: &str,
+        timestamp: String,
+    ) -> Result<bool, &'static str> {
+        let valid_date = validate_iso_date(date)?;
+        let suf = actor_suffix(actor);
+        if let Some(pos) = self.deleted_holidays.iter().position(|d| d == &valid_date) {
+            self.deleted_holidays.remove(pos);
+            self.push_log(
+                timestamp,
+                actor,
+                "RESUME_HOLIDAY",
+                format!("กลับมาเปิดใช้วันหยุด {valid_date}{suf}"),
+            );
+            Ok(false)
+        } else {
+            self.deleted_holidays.push(valid_date.clone());
+            self.deleted_holidays.sort();
+            self.push_log(
+                timestamp,
+                actor,
+                "SUSPEND_HOLIDAY",
+                format!("ระงับวันหยุด {valid_date}{suf}"),
+            );
+            Ok(true)
+        }
+    }
+
     pub fn toggle_adhoc_open(
         &mut self,
         date: &str,
         timestamp: String,
     ) -> Result<bool, &'static str> {
         let valid_date = validate_iso_date(date)?;
-        if let Some(pos) = self.adhoc_open_dates.iter().position(|d| d == &valid_date) {
-            self.adhoc_open_dates.remove(pos);
+        if self.adhoc_open_dates.contains(&valid_date) {
+            self.remove_adhoc_open_by(&valid_date, "admin", timestamp)?;
+            Ok(false)
+        } else {
+            self.add_adhoc_open_by(&valid_date, "admin", timestamp)?;
+            Ok(true)
+        }
+    }
+
+    pub fn add_adhoc_open_by(
+        &mut self,
+        date: &str,
+        actor: &str,
+        timestamp: String,
+    ) -> Result<(), &'static str> {
+        let valid_date = validate_iso_date(date)?;
+        if self.adhoc_open_dates.contains(&valid_date) {
+            self.suspended_adhoc_dates.retain(|d| d != &valid_date);
+            return Err("วันที่นี้มีอยู่ในรายการวันเปิดเฉพาะกิจแล้ว");
+        }
+        if self.adhoc_open_dates.len() >= MAX_ADHOC_DATES {
+            return Err("จำนวนวันเปิดเฉพาะกิจถึงขีดจำกัดแล้ว");
+        }
+        self.adhoc_open_dates.push(valid_date.clone());
+        self.adhoc_open_dates.sort();
+        self.suspended_adhoc_dates.retain(|d| d != &valid_date);
+        let suf = actor_suffix(actor);
+        self.push_log(
+            timestamp,
+            actor,
+            "ADD_ADHOC",
+            format!("เพิ่มวันเปิดให้บริการเฉพาะกิจ {valid_date}{suf}"),
+        );
+        Ok(())
+    }
+
+    /// Suspends or re-enables an ad-hoc open date while keeping it in the list.
+    /// Returns `Ok(true)` if now suspended, `Ok(false)` if re-enabled.
+    pub fn toggle_suspend_adhoc_open(
+        &mut self,
+        date: &str,
+        actor: &str,
+        timestamp: String,
+    ) -> Result<bool, &'static str> {
+        let valid_date = validate_iso_date(date)?;
+        if !self.adhoc_open_dates.contains(&valid_date) {
+            return Err("ไม่พบวันเปิดเฉพาะกิจนี้ในรายการ");
+        }
+        let suf = actor_suffix(actor);
+        if let Some(pos) = self
+            .suspended_adhoc_dates
+            .iter()
+            .position(|d| d == &valid_date)
+        {
+            self.suspended_adhoc_dates.remove(pos);
             self.push_log(
                 timestamp,
-                "admin",
-                "REMOVE_ADHOC",
-                format!("ยกเลิกวันเปิดเฉพาะกิจ {valid_date}"),
+                actor,
+                "RESUME_ADHOC",
+                format!("กลับมาเปิดใช้วันเปิดเฉพาะกิจ {valid_date}{suf}"),
             );
             Ok(false)
         } else {
-            if self.adhoc_open_dates.len() >= MAX_ADHOC_DATES {
-                return Err("จำนวนวันเปิดเฉพาะกิจถึงขีดจำกัดแล้ว");
-            }
-            self.adhoc_open_dates.push(valid_date.clone());
-            self.adhoc_open_dates.sort();
+            self.suspended_adhoc_dates.push(valid_date.clone());
+            self.suspended_adhoc_dates.sort();
             self.push_log(
                 timestamp,
-                "admin",
-                "ADD_ADHOC",
-                format!("เปิดให้บริการเฉพาะกิจ {valid_date}"),
+                actor,
+                "SUSPEND_ADHOC",
+                format!("ระงับวันเปิดเฉพาะกิจ {valid_date}{suf}"),
             );
             Ok(true)
         }
+    }
+
+    pub fn remove_adhoc_open_by(
+        &mut self,
+        date: &str,
+        actor: &str,
+        timestamp: String,
+    ) -> Result<(), &'static str> {
+        let valid_date = validate_iso_date(date)?;
+        let before = self.adhoc_open_dates.len();
+        self.adhoc_open_dates.retain(|d| d != &valid_date);
+        self.suspended_adhoc_dates.retain(|d| d != &valid_date);
+        if self.adhoc_open_dates.len() != before {
+            let suf = actor_suffix(actor);
+            self.push_log(
+                timestamp,
+                actor,
+                "REMOVE_ADHOC",
+                format!("ลบวันเปิดเฉพาะกิจ {valid_date}{suf}"),
+            );
+        }
+        Ok(())
     }
 
     pub fn add_passkey_with_key(
@@ -343,6 +503,102 @@ impl ClinicState {
                 None => "ถอนสิทธิ์อุปกรณ์ Admin (Passkey)".to_string(),
             };
             self.push_log(timestamp, "admin", "REMOVE_PASSKEY", detail);
+        }
+    }
+
+    pub fn add_assistant(
+        &mut self,
+        username: &str,
+        display_name: &str,
+        password_hash: String,
+        timestamp: String,
+    ) -> Result<(), &'static str> {
+        let clean_user = sanitize_username(username)?;
+        let clean_name = sanitize_label(display_name, 60)?;
+        if self.admin_auth.assistants.len() >= MAX_ASSISTANTS {
+            return Err("จำนวนผู้ช่วยผู้ดูแลระบบถึงขีดจำกัดแล้ว (20 บัญชี)");
+        }
+        if self
+            .admin_auth
+            .assistants
+            .iter()
+            .any(|a| a.username == clean_user)
+        {
+            return Err("ชื่อผู้ใช้นี้มีอยู่ในระบบแล้ว");
+        }
+        self.admin_auth.assistants.push(AssistantUser {
+            username: clean_user.clone(),
+            display_name: clean_name.clone(),
+            password_hash,
+            enabled: true,
+            created_at: timestamp.clone(),
+            last_login_at: None,
+        });
+        self.push_log(
+            timestamp,
+            "admin",
+            "ADD_ASSISTANT",
+            format!("เพิ่มผู้ช่วยผู้ดูแลระบบ: {clean_name} ({clean_user})"),
+        );
+        Ok(())
+    }
+
+    pub fn toggle_assistant_enabled(&mut self, username: &str, timestamp: String) -> Option<bool> {
+        let mut new_state = None;
+        let mut label = String::new();
+        for a in &mut self.admin_auth.assistants {
+            if a.username == username {
+                a.enabled = !a.enabled;
+                new_state = Some(a.enabled);
+                label = format!("{} ({})", a.display_name, a.username);
+                break;
+            }
+        }
+        if let Some(enabled) = new_state {
+            let msg = if enabled {
+                format!("เปิดสิทธิ์ผู้ช่วยผู้ดูแลระบบ: {label}")
+            } else {
+                format!("ระงับสิทธิ์ผู้ช่วยผู้ดูแลระบบ: {label}")
+            };
+            self.push_log(timestamp, "admin", "TOGGLE_ASSISTANT", msg);
+        }
+        new_state
+    }
+
+    pub fn remove_assistant(&mut self, username: &str, timestamp: String) {
+        let removed_label = self
+            .admin_auth
+            .assistants
+            .iter()
+            .find(|a| a.username == username)
+            .map(|a| format!("{} ({})", a.display_name, a.username));
+        let before = self.admin_auth.assistants.len();
+        self.admin_auth.assistants.retain(|a| a.username != username);
+        if self.admin_auth.assistants.len() != before {
+            let detail = match removed_label {
+                Some(lbl) => format!("ลบผู้ช่วยผู้ดูแลระบบ: {lbl}"),
+                None => format!("ลบผู้ช่วยผู้ดูแลระบบ: {username}"),
+            };
+            self.push_log(timestamp, "admin", "REMOVE_ASSISTANT", detail);
+        }
+    }
+
+    pub fn record_assistant_login(&mut self, username: &str, timestamp: String) {
+        let mut label = None;
+        for a in &mut self.admin_auth.assistants {
+            if a.username == username {
+                a.last_login_at = Some(timestamp.clone());
+                label = Some(format!("{} ({})", a.display_name, a.username));
+                break;
+            }
+        }
+        if let Some(lbl) = label {
+            self.push_log(
+                timestamp,
+                username,
+                "LOGIN_ASSISTANT",
+                format!("เข้าสู่ระบบผู้ช่วยผู้ดูแลระบบ: {lbl}"),
+            );
         }
     }
 }
