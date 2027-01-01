@@ -16,7 +16,7 @@ enum ActiveTab {
 }
 
 #[component]
-pub fn App() {
+pub fn App() -> impl IntoView {
     let (active_tab, set_active_tab) = create_signal(ActiveTab::Calculator);
     let (state, set_state) = create_signal(load_state());
     let (is_admin, set_is_admin) = create_signal(is_admin_unlocked());
