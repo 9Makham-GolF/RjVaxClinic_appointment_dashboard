@@ -69,7 +69,7 @@ pub fn EinkView(
             <div class="controls-row" style="align-items: center; margin-bottom: 12px;">
                 <div>
                     <h2 class="card-title" style="margin: 0 0 2px;">"ภาพที่แสดงบนจอ E-Ink ปัจจุบัน"</h2>
-                    <div class="muted">"แสดงไฟล์ daily_note.bmp (400×300, 3 สี) ล่าสุดที่บอร์ด ESP32-S3 ดึงไปแสดง"</div>
+                    <div class="muted">"แสดงไฟล์ daily_note.bmp (400×300, 3 สี, ฟอนต์ Sarabun ภาษาไทย)"</div>
                 </div>
                 <div class="spacer"></div>
                 <button class="btn btn-sm" on:click=refresh_preview>

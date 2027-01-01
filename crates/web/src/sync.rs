@@ -13,7 +13,6 @@ struct GhFileMeta {
     sha: String,
 }
 
-/// Fetch published clinic_state.json from GitHub Pages (read-only, no auth required)
 pub async fn fetch_remote_state() -> Option<ClinicState> {
     let win = web_sys::window()?;
     let cache_bust = js_sys::Date::now() as u64;
@@ -28,7 +27,6 @@ pub async fn fetch_remote_state() -> Option<ClinicState> {
     ClinicState::from_json(&raw).ok()
 }
 
-/// Push updated clinic_state.json to GitHub via REST API using Admin's Fine-Grained PAT
 pub async fn push_state_to_github(
     token: &str,
     owner: &str,
@@ -51,7 +49,6 @@ pub async fn push_state_to_github(
     let _ = headers.set("Authorization", &format!("Bearer {token}"));
     let _ = headers.set("Content-Type", "application/json");
 
-    // 1. Get current file SHA
     let get_opts = RequestInit::new();
     get_opts.set_method("GET");
     get_opts.set_mode(RequestMode::Cors);
@@ -73,7 +70,6 @@ pub async fn push_state_to_github(
     let meta: GhFileMeta =
         serde_json::from_str(&meta_txt).map_err(|_| "แปลงข้อมูล SHA ไม่สำเร็จ")?;
 
-    // 2. PUT updated JSON
     let pretty_json = state.to_json_pretty().map_err(|_| "แปลง JSON ไม่สำเร็จ")?;
     let content_b64 = BASE64.encode(pretty_json.as_bytes());
     let body = serde_json::json!({
@@ -105,7 +101,6 @@ pub async fn push_state_to_github(
     Ok(())
 }
 
-/// Trigger GitHub Actions workflow_dispatch on deploy.yml to force-rebuild daily_note.bmp
 pub async fn trigger_eink_rebuild_workflow(
     token: &str,
     owner: &str,
@@ -113,7 +108,7 @@ pub async fn trigger_eink_rebuild_workflow(
 ) -> Result<(), String> {
     let token = token.trim();
     if token.is_empty() {
-        return Err("กรุณากรอก GitHub Personal Access Token ในแท็บตั้งค่า (หรือช่องด้านล่าง) ก่อนสั่งอัปเดต".to_string());
+        return Err("กรุณากรอก GitHub Personal Access Token ก่อนสั่งอัปเดต".to_string());
     }
     let win = web_sys::window().ok_or("ไม่พบ window object")?;
     let api_url = format!(
@@ -141,7 +136,6 @@ pub async fn trigger_eink_rebuild_workflow(
         .await
         .map_err(|_| "เชื่อมต่อ GitHub Actions API ไม่สำเร็จ")?;
     let resp: Response = resp_val.dyn_into().map_err(|_| "Response ผิดพลาด")?;
-    // GitHub returns 204 No Content on successful workflow_dispatch
     if resp.status() == 204 || resp.ok() {
         Ok(())
     } else {

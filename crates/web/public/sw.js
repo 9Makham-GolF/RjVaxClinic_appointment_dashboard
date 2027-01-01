@@ -1,4 +1,4 @@
-const CACHE_NAME = "rjvax-rust-v3.2.1";
+const CACHE_NAME = "rjvax-rust-v3.3.0";
 self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
@@ -15,7 +15,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.endsWith("/daily_note.bmp") || url.pathname.endsWith("/clinic_state.json")) {
-    return; // Always fetch fresh from network
+    return;
   }
   event.respondWith(
     fetch(event.request)

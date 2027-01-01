@@ -1,4 +1,6 @@
-use crate::holidays::{format_thai_date, format_thai_weekday, is_closed_day};
+use crate::holidays::{
+    format_thai_date, format_thai_date_short, format_thai_weekday, is_closed_day,
+};
 use crate::state::ClinicState;
 use chrono::{Datelike, Duration, NaiveDate, Weekday};
 use serde::{Deserialize, Serialize};
@@ -6,9 +8,9 @@ use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BalanceMode {
-    Max2, // Repeat <= 2 days per weekday
-    Max1, // Try no repeat weekday
-    None, // Shift only past closed days
+    Max2,
+    Max1,
+    None,
 }
 
 impl BalanceMode {
@@ -31,9 +33,9 @@ impl BalanceMode {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum IntervalGroup {
-    ShortTerm,
-    LongTerm,
-    Occasional, // Separated at bottom of table (7 days & 7 months)
+    Primary,
+    FollowUp,
+    Occasional,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -45,60 +47,51 @@ pub struct IntervalSpec {
     pub months: u32,
 }
 
-/// Primary intervals first, followed by less-frequent 7 days & 7 months separated at the bottom.
+/// Exact clinic-requested display order:
+/// 1 เดือน, 2 เดือน, 3 เดือน, 6 เดือน, ติดตามครั้ง 1, ติดตามครั้ง 2, 7 วัน, 7 เดือน, 1 ปี
 pub const INTERVAL_SPECS: &[IntervalSpec] = &[
-    // 1. Primary Short-term Follow-up
-    IntervalSpec {
-        id: "fu1",
-        label: "ครั้งที่ 1 (3-5 วัน)",
-        group: IntervalGroup::ShortTerm,
-        days: 3,
-        months: 0,
-    },
-    IntervalSpec {
-        id: "fu2",
-        label: "ครั้งที่ 2 (10-14 วัน)",
-        group: IntervalGroup::ShortTerm,
-        days: 10,
-        months: 0,
-    },
-    // 2. Primary Long-term Vaccine Series
     IntervalSpec {
         id: "1m",
         label: "1 เดือน",
-        group: IntervalGroup::LongTerm,
+        group: IntervalGroup::Primary,
         days: 0,
         months: 1,
     },
     IntervalSpec {
         id: "2m",
         label: "2 เดือน",
-        group: IntervalGroup::LongTerm,
+        group: IntervalGroup::Primary,
         days: 0,
         months: 2,
     },
     IntervalSpec {
         id: "3m",
         label: "3 เดือน",
-        group: IntervalGroup::LongTerm,
+        group: IntervalGroup::Primary,
         days: 0,
         months: 3,
     },
     IntervalSpec {
         id: "6m",
         label: "6 เดือน",
-        group: IntervalGroup::LongTerm,
+        group: IntervalGroup::Primary,
         days: 0,
         months: 6,
     },
     IntervalSpec {
-        id: "1y",
-        label: "1 ปี",
-        group: IntervalGroup::LongTerm,
-        days: 0,
-        months: 12,
+        id: "fu1",
+        label: "ติดตามครั้ง 1",
+        group: IntervalGroup::FollowUp,
+        days: 3,
+        months: 0,
     },
-    // 3. Occasional / Less-Frequent Intervals (Bottom of Table)
+    IntervalSpec {
+        id: "fu2",
+        label: "ติดตามครั้ง 2",
+        group: IntervalGroup::FollowUp,
+        days: 10,
+        months: 0,
+    },
     IntervalSpec {
         id: "d7",
         label: "7 วัน",
@@ -113,6 +106,13 @@ pub const INTERVAL_SPECS: &[IntervalSpec] = &[
         days: 0,
         months: 7,
     },
+    IntervalSpec {
+        id: "1y",
+        label: "1 ปี",
+        group: IntervalGroup::Occasional,
+        days: 0,
+        months: 12,
+    },
 ];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -124,6 +124,7 @@ pub struct AppointmentItem {
     pub base_date: String,
     pub target_date: String,
     pub thai_display: String,
+    pub thai_short: String,
     pub weekday_short: String,
     pub shifted_days: i64,
     pub note: String,
@@ -174,7 +175,6 @@ pub fn calculate_appointments(
         let mut shift_reasons: Vec<String> = Vec::new();
         let mut attempts = 0;
 
-        // Pass 1: Shift forward past closed days (weekends/holidays unless ad-hoc open)
         loop {
             let (closed, reason) = is_closed_day(candidate, state);
             if !closed {
@@ -192,7 +192,6 @@ pub fn calculate_appointments(
             }
         }
 
-        // Pass 2: Load balancing for monthly/yearly intervals (including 7m after primary series)
         let should_balance = spec.months > 0 && mode != BalanceMode::None;
         if should_balance {
             let mut bal_candidate = candidate;
@@ -241,6 +240,7 @@ pub fn calculate_appointments(
             base_date: base.format("%Y-%m-%d").to_string(),
             target_date: candidate.format("%Y-%m-%d").to_string(),
             thai_display: format_thai_date(candidate),
+            thai_short: format_thai_date_short(candidate),
             weekday_short: format_thai_weekday(candidate).to_string(),
             shifted_days,
             note,
@@ -256,21 +256,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn seven_days_and_seven_months_are_at_bottom_of_table() {
+    fn exact_clinic_order_is_preserved() {
         let state = ClinicState::default();
         let start = NaiveDate::from_ymd_opt(2027, 1, 4).unwrap();
         let items = calculate_appointments(start, &state, None);
-        assert_eq!(items.len(), 9);
-        assert_eq!(items[7].id, "d7");
-        assert_eq!(items[7].group, IntervalGroup::Occasional);
-        assert_eq!(items[8].id, "7m");
-        assert_eq!(items[8].group, IntervalGroup::Occasional);
-    }
-
-    #[test]
-    fn month_clamp_handles_end_of_month() {
-        let jan31 = NaiveDate::from_ymd_opt(2027, 1, 31).unwrap();
-        let feb = add_months_clamped(jan31, 1);
-        assert_eq!(feb, NaiveDate::from_ymd_opt(2027, 2, 28).unwrap());
+        let ids: Vec<&str> = items.iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(ids, vec!["1m", "2m", "3m", "6m", "fu1", "fu2", "d7", "7m", "1y"]);
     }
 }

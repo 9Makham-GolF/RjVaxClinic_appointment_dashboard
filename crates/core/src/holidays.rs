@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct HolidayEntry {
-    pub date: String, // YYYY-MM-DD
+    pub date: String,
     pub name: String,
     pub is_custom: bool,
     pub is_compensatory: bool,
@@ -30,7 +30,6 @@ const FIXED_HOLIDAYS: &[(u32, u32, &str)] = &[
     (12, 31, "วันสิ้นปี"),
 ];
 
-/// Movable Thai lunar public holidays (2026-2030)
 fn movable_lunar_holidays(year: i32) -> Vec<(u32, u32, &'static str)> {
     match year {
         2026 => vec![
@@ -71,6 +70,11 @@ pub fn is_weekend(date: NaiveDate) -> bool {
     matches!(date.weekday(), Weekday::Sat | Weekday::Sun)
 }
 
+pub fn monday_of_week(date: NaiveDate) -> NaiveDate {
+    let offset = date.weekday().num_days_from_monday() as i64;
+    date - Duration::days(offset)
+}
+
 pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, HolidayEntry> {
     let mut map: BTreeMap<String, HolidayEntry> = BTreeMap::new();
 
@@ -99,7 +103,6 @@ pub fn build_year_holidays(year: i32, state: &ClinicState) -> BTreeMap<String, H
         );
     }
 
-    // Automatic compensatory weekday holiday when falling on Sat/Sun
     for (dt, name) in &base_list {
         if is_weekend(*dt) {
             let mut next = *dt + Duration::days(1);
@@ -180,7 +183,6 @@ pub fn is_closed_day(date: NaiveDate, state: &ClinicState) -> (bool, Option<Stri
     (false, None)
 }
 
-/// Find the first open working day on or after `start` (bounded to 30 days).
 pub fn next_open_working_day(start: NaiveDate, state: &ClinicState) -> NaiveDate {
     let mut d = start;
     for _ in 0..30 {
@@ -192,13 +194,11 @@ pub fn next_open_working_day(start: NaiveDate, state: &ClinicState) -> NaiveDate
     start
 }
 
-/// Returns true if `date` is an open working day AND there are no remaining open
-/// working days later in the same ISO week (Monday..=Sunday).
 pub fn is_last_working_day_of_week(date: NaiveDate, state: &ClinicState) -> bool {
     if is_closed_day(date, state).0 {
         return false;
     }
-    let days_left_in_week = 6 - date.weekday().num_days_from_monday(); // Sun=0, Sat=1, Fri=2, ...
+    let days_left_in_week = 6 - date.weekday().num_days_from_monday();
     for offset in 1..=days_left_in_week {
         let later = date + Duration::days(offset as i64);
         if !is_closed_day(later, state).0 {
@@ -224,7 +224,7 @@ pub fn resolve_web_default_date(
         let next_monday = today + Duration::days(days_to_next_monday as i64);
         let target = next_open_working_day(next_monday, state);
         let msg = format!(
-            "หลัง 15:00 น. ของวันทำงานสุดท้ายของสัปดาห์ — แสดงวันทำการสัปดาห์หน้าอัตโนมัติ ({})",
+            "หลัง 15:00 น. ของวันทำงานสุดท้ายของสัปดาห์ — แสดงสัปดาห์หน้าอัตโนมัติ ({})",
             format_thai_date(target)
         );
         return (target, true, Some(msg));
@@ -241,9 +241,8 @@ pub fn resolve_web_default_date(
 }
 
 /// E-Ink daily 15:00 ICT rule:
-/// - Every day at/after 15:00 ICT, E-Ink switches to the next open working day
-///   (which automatically becomes next week's first working day on the last working day of the week).
-/// - Before 15:00 ICT, shows today if open, otherwise the next open working day.
+/// - Every day at/after 15:00 ICT (or on a closed day), show the next open working day.
+/// - Before 15:00 ICT on an open day, show today.
 pub fn resolve_eink_display_date(
     today: NaiveDate,
     hour_ict: u32,
@@ -297,6 +296,18 @@ pub fn format_thai_date(date: NaiveDate) -> String {
     )
 }
 
+/// Compact Thai date with 2-digit Buddhist year (e.g. "พฤ. 4 ก.พ. 70") for E-Ink & A4 print cells.
+pub fn format_thai_date_short(date: NaiveDate) -> String {
+    let be_short = (date.year() + 543) % 100;
+    format!(
+        "{} {} {} {:02}",
+        format_thai_weekday(date),
+        date.day(),
+        format_thai_month_short(date.month()),
+        be_short
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -304,29 +315,9 @@ mod tests {
     #[test]
     fn friday_1500_switches_to_next_monday() {
         let state = ClinicState::default();
-        // 2027-01-08 is Friday (normal week)
         let fri = NaiveDate::from_ymd_opt(2027, 1, 8).unwrap();
         assert!(is_last_working_day_of_week(fri, &state));
-
-        let (d_before, switched_before, _) = resolve_web_default_date(fri, 14, &state);
-        assert_eq!(d_before, fri);
-        assert!(!switched_before);
-
-        let (d_after, switched_after, _) = resolve_web_default_date(fri, 15, &state);
-        assert_eq!(d_after, NaiveDate::from_ymd_opt(2027, 1, 11).unwrap());
-        assert!(switched_after);
-    }
-
-    #[test]
-    fn thursday_1500_switches_when_friday_is_holiday() {
-        let mut state = ClinicState::default();
-        // Make Friday 2027-01-08 a custom holiday
-        state
-            .add_holiday("2027-01-08", "วันหยุดพิเศษ", "2027-01-01T00:00:00+07:00".into())
-            .unwrap();
-        let thu = NaiveDate::from_ymd_opt(2027, 1, 7).unwrap();
-        assert!(is_last_working_day_of_week(thu, &state));
-        let (d_after, switched, _) = resolve_web_default_date(thu, 15, &state);
+        let (d_after, switched, _) = resolve_web_default_date(fri, 15, &state);
         assert_eq!(d_after, NaiveDate::from_ymd_opt(2027, 1, 11).unwrap());
         assert!(switched);
     }

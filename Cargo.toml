@@ -5,16 +5,13 @@ members = [
     "crates/eink-gen",
     "crates/web",
 ]
-# ESP32-S3 crate targets xtensa-esp32s3-espidf and is built separately via espup/espflash
 exclude = [
     "crates/esp32-eink",
 ]
 
 [workspace.package]
-version = "3.2.1"
+version = "3.3.0"
 edition = "2021"
-authors = ["Thanachat Lorphaiboon", "Thanwarat Sirichat"]
-license = "MIT"
 
 [profile.release]
 opt-level = "z"

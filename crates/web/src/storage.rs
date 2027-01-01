@@ -1,11 +1,11 @@
 use rjvax_core::{ClinicState, RateLimiter};
 use web_sys::window;
 
-const STATE_KEY: &str = "rjvax_clinic_state_v31";
-const RATE_LIMIT_KEY: &str = "rjvax_rate_limit_v31";
-const ADMIN_EXPIRY_KEY: &str = "rjvax_admin_expiry_v31";
+const STATE_KEY: &str = "rjvax_clinic_state_v33";
+const RATE_LIMIT_KEY: &str = "rjvax_rate_limit_v33";
+const ADMIN_EXPIRY_KEY: &str = "rjvax_admin_expiry_v33";
 const GH_TOKEN_KEY: &str = "rjvax_gh_pat_session";
-const ADMIN_SESSION_TTL_SECS: u64 = 15 * 60; // 15-minute auto-lock
+const ADMIN_SESSION_TTL_SECS: u64 = 15 * 60;
 
 fn local_storage() -> Option<web_sys::Storage> {
     window()?.local_storage().ok()?
@@ -86,7 +86,6 @@ pub fn touch_admin_session() {
     }
 }
 
-/// Store GitHub PAT in sessionStorage ONLY (cleared when browser tab closes)
 pub fn load_gh_token() -> String {
     session_storage()
         .and_then(|ss| ss.get_item(GH_TOKEN_KEY).ok().flatten())
@@ -108,5 +107,11 @@ pub fn copy_text(text: &str) {
         let nav = win.navigator();
         let cb = nav.clipboard();
         let _ = cb.write_text(text);
+    }
+}
+
+pub fn trigger_print() {
+    if let Some(win) = window() {
+        let _ = win.print();
     }
 }

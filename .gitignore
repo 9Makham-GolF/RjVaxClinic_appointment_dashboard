@@ -2,6 +2,7 @@
 **/target
 crates/web/dist
 crates/web/public/daily_note.bmp
+crates/eink-gen/fonts/*.ttf
 crates/esp32-eink/cfg.toml
 crates/esp32-eink/.embuild
 .env

@@ -16,14 +16,13 @@ enum ActiveTab {
 }
 
 #[component]
-pub fn App() {
+pub fn App() -> impl IntoView {
     let (active_tab, set_active_tab) = create_signal(ActiveTab::Calculator);
     let (state, set_state) = create_signal(load_state());
     let (is_admin, set_is_admin) = create_signal(is_admin_unlocked());
     let (admin_modal_open, set_admin_modal_open) = create_signal(false);
     let (toast_msg, set_toast_msg) = create_signal(Option::<String>::None);
 
-    // Hydrate latest clinic_state.json from GitHub Pages on startup
     create_effect(move |_| {
         spawn_local(async move {
             if let Some(remote) = fetch_remote_state().await {
@@ -57,7 +56,7 @@ pub fn App() {
                     <div class="brand-badge">"RV"</div>
                     <div>
                         <h1 class="brand-title">"RJ.VaxClinic"</h1>
-                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v3.2.1 Rust"</p>
+                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v3.3.0 Rust"</p>
                     </div>
                 </div>
 

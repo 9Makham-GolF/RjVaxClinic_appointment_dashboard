@@ -31,7 +31,7 @@ jobs:
           components: clippy
 
       - name: Run unit tests (rjvax-core)
-        run: cargo test -p rjvax-core --locked || cargo test -p rjvax-core
+        run: cargo test -p rjvax-core
 
       - name: Lint with Clippy
         run: cargo clippy -p rjvax-core -p rjvax-eink-gen -- -D warnings
@@ -59,8 +59,14 @@ jobs:
       - name: Install Trunk
         uses: jetli/trunk-action@v0.5.0
 
-      - name: Generate daily E-Ink BMP (400x300 3-color, 15:00 ICT rule)
-        run: cargo run --release -p rjvax-eink-gen -- clinic_state.json crates/web/public/daily_note.bmp
+      - name: Download Sarabun TTF fonts for Thai E-Ink rendering
+        run: |
+          mkdir -p crates/eink-gen/fonts
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/sarabun/Sarabun-Bold.ttf" -o crates/eink-gen/fonts/Sarabun-Bold.ttf
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/sarabun/Sarabun-Regular.ttf" -o crates/eink-gen/fonts/Sarabun-Regular.ttf
+
+      - name: Generate daily E-Ink BMP (400x300 3-color Sarabun Thai)
+        run: cargo run --release -p rjvax-eink-gen -- clinic_state.json crates/web/public/daily_note.bmp crates/eink-gen/fonts/Sarabun-Bold.ttf
 
       - name: Build Leptos WebAssembly PWA
         working-directory: crates/web

@@ -8,7 +8,6 @@ type HmacSha1 = Hmac<Sha1>;
 
 pub const PASSWORD_SALT: &str = "rjvax_clinic_sec_v2026";
 
-/// Double-salted SHA-256 hash: SHA256("password:rjvax_clinic_sec_v2026:username")
 pub fn hash_password(password: &str, username: &str) -> String {
     let mut hasher = Sha256::new();
     let payload = format!(
@@ -22,7 +21,6 @@ pub fn hash_password(password: &str, username: &str) -> String {
     digest.iter().map(|b| format!("{:02x}", b)).collect()
 }
 
-/// Constant-time comparison to prevent timing side-channel attacks
 pub fn verify_password(password: &str, username: &str, expected_hash: &str) -> bool {
     let computed = hash_password(password, username);
     if computed.len() != expected_hash.len() {
@@ -35,7 +33,6 @@ pub fn verify_password(password: &str, username: &str, expected_hash: &str) -> b
     diff == 0
 }
 
-/// Enforce strong password policy for Admin password changes
 pub fn validate_password_strength(pw: &str) -> Result<(), &'static str> {
     if pw.len() < 10 {
         return Err("รหัสผ่านต้องมีอย่างน้อย 10 ตัวอักษร");
@@ -52,7 +49,6 @@ pub fn validate_password_strength(pw: &str) -> Result<(), &'static str> {
     Ok(())
 }
 
-/// Generate a 6-digit RFC 6238 TOTP code for a given Base32 secret and Unix timestamp
 pub fn generate_totp(secret_base32: &str, unix_secs: u64, step_offset: i64) -> Option<(String, u64)> {
     let clean: String = secret_base32
         .chars()
@@ -80,8 +76,6 @@ pub fn generate_totp(secret_base32: &str, unix_secs: u64, step_offset: i64) -> O
     Some((format!("{:06}", otp), step))
 }
 
-/// Verify a 6-digit RFC 6238 TOTP code with ±1 drift window AND replay protection.
-/// Returns `Some(matched_step)` if valid and strictly newer than `last_used_step`.
 pub fn verify_totp_with_step(
     secret_base32: &str,
     code: &str,
@@ -102,7 +96,6 @@ pub fn verify_totp_with_step(
     None
 }
 
-/// Serializable progressive login rate limiter (5→30s, 8→120s, 10+→900s)
 #[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RateLimiter {
     pub failed_attempts: u32,
@@ -161,7 +154,6 @@ mod tests {
         let now = 1_700_000_000u64;
         let (code, step) = generate_totp(secret, now, 0).unwrap();
         assert_eq!(verify_totp_with_step(secret, &code, now, 0), Some(step));
-        // Replaying the same code at the same step must fail!
         assert_eq!(verify_totp_with_step(secret, &code, now, step), None);
     }
 }

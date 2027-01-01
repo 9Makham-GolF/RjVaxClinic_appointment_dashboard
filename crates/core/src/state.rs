@@ -11,14 +11,14 @@ pub const MAX_AUDIT_LOGS: usize = 200;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct CustomHoliday {
-    pub date: String, // YYYY-MM-DD
+    pub date: String,
     pub name: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct HolidayOverride {
-    pub date: String, // YYYY-MM-DD
+    pub date: String,
     pub name: String,
 }
 
@@ -59,7 +59,7 @@ pub struct ClinicState {
     pub version: String,
     pub updated_at: String,
     pub clinic: String,
-    pub balance_mode: String, // "max_2" | "max_1" | "none"
+    pub balance_mode: String,
     #[serde(default)]
     pub adhoc_open_dates: Vec<String>,
     #[serde(default)]
@@ -77,7 +77,7 @@ pub struct ClinicState {
 impl Default for ClinicState {
     fn default() -> Self {
         Self {
-            version: "3.2.1".to_string(),
+            version: "3.3.0".to_string(),
             updated_at: "2027-01-01T15:00:00+07:00".to_string(),
             clinic: DEFAULT_CLINIC_NAME.to_string(),
             balance_mode: "max_2".to_string(),
@@ -91,7 +91,6 @@ impl Default for ClinicState {
     }
 }
 
-/// Strict date validation (YYYY-MM-DD, year 2025..=2040)
 pub fn validate_iso_date(date: &str) -> Result<String, &'static str> {
     let trimmed = date.trim();
     let parsed = NaiveDate::parse_from_str(trimmed, "%Y-%m-%d")
@@ -102,7 +101,6 @@ pub fn validate_iso_date(date: &str) -> Result<String, &'static str> {
     Ok(parsed.format("%Y-%m-%d").to_string())
 }
 
-/// Sanitize user text (strip control characters, enforce max char length)
 pub fn sanitize_label(input: &str, max_chars: usize) -> Result<String, &'static str> {
     let cleaned: String = input
         .chars()
@@ -182,32 +180,6 @@ impl ClinicState {
             "admin",
             "DELETE_HOLIDAY",
             format!("ลบวันหยุด {valid_date}"),
-        );
-        Ok(())
-    }
-
-    pub fn modify_holiday(
-        &mut self,
-        date: &str,
-        name: &str,
-        timestamp: String,
-    ) -> Result<(), &'static str> {
-        let valid_date = validate_iso_date(date)?;
-        let valid_name = sanitize_label(name, MAX_HOLIDAY_NAME_LEN)?;
-        if let Some(ch) = self.custom_added_holidays.iter_mut().find(|h| h.date == valid_date) {
-            ch.name = valid_name.clone();
-        } else {
-            self.modified_holidays.retain(|h| h.date != valid_date);
-            self.modified_holidays.push(HolidayOverride {
-                date: valid_date.clone(),
-                name: valid_name.clone(),
-            });
-        }
-        self.push_log(
-            timestamp,
-            "admin",
-            "EDIT_HOLIDAY",
-            format!("แก้ไขวันหยุด {valid_date}: {valid_name}"),
         );
         Ok(())
     }
