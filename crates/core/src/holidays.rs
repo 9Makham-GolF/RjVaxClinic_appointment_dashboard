@@ -212,6 +212,7 @@ pub fn is_last_working_day_of_week(date: NaiveDate, state: &ClinicState) -> bool
 /// - If today is the last working day of the week AND local time >= 15:00 ICT,
 ///   automatically advance to the first open working day of next week.
 /// - If today is a closed day (weekend/holiday), advance to the next open working day.
+///
 /// Returns `(resolved_date, auto_switched_to_next_week, optional_notice)`.
 pub fn resolve_web_default_date(
     today: NaiveDate,

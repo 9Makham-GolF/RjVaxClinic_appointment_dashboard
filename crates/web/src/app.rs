@@ -57,7 +57,7 @@ pub fn App() {
                     <div class="brand-badge">"RV"</div>
                     <div>
                         <h1 class="brand-title">"RJ.VaxClinic"</h1>
-                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v3.2.0 Rust"</p>
+                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v3.2.1 Rust"</p>
                     </div>
                 </div>
 

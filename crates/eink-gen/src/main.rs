@@ -250,7 +250,7 @@ fn main() {
     canvas.draw_text(
         14,
         HEIGHT - 15,
-        "RAJAVITHI HOSPITAL  V3.2.0  REFRESH 15:00 ICT",
+        "RAJAVITHI HOSPITAL  V3.2.1  REFRESH 15:00 ICT",
         1,
         Color::Red,
     );
