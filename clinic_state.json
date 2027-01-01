@@ -1,6 +1,6 @@
 {
   "version": "3.7.2",
-  "updatedAt": "2027-01-02T02:01:32+07:00",
+  "updatedAt": "2027-01-02T02:03:08+07:00",
   "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี",
   "balanceMode": "max_2",
   "adhocOpenDates": [],
@@ -15,6 +15,12 @@
   "modifiedHolidays": [],
   "deletedHolidays": [],
   "holidayLogs": [
+    {
+      "timestamp": "2027-01-02T02:03:08+07:00",
+      "actor": "admin",
+      "action": "LOGIN_PASSKEY",
+      "detail": "เข้าสู่ระบบ Admin ด้วย Passkey: อุปกรณ์ Admin (Passkey / Biometrics)"
+    },
     {
       "timestamp": "2027-01-02T02:01:32+07:00",
       "actor": "admin",
@@ -60,7 +66,7 @@
         "alg": 0,
         "enabled": true,
         "deviceInfo": "",
-        "lastUsedAt": "2027-01-02T02:01:32+07:00"
+        "lastUsedAt": "2027-01-02T02:03:08+07:00"
       }
     ]
   }
