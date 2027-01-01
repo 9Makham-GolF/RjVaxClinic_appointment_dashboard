@@ -102,7 +102,12 @@ pub fn SettingsView(
         let mut synced_state = None;
         set_state.update(|st| {
             st.admin_auth.password_hash = hash_password(&pw, &st.admin_auth.username);
-            st.updated_at = now_iso_bkk();
+            st.push_log(
+                now_iso_bkk(),
+                "admin",
+                "CHANGE_PASSWORD",
+                "เปลี่ยนรหัสผ่านผู้ดูแลระบบ (Admin)".to_string(),
+            );
             save_state(st);
             synced_state = Some(st.clone());
         });
@@ -561,9 +566,9 @@ pub fn SettingsView(
                 </div>
             </div>
 
-            // Audit Log Card
+            // System Audit Log Card (edits & config changes only)
             <div class="card">
-                <h2 class="card-title">"ประวัติการแก้ไขระบบ (Audit Log)"</h2>
+                <h2 class="card-title">"ประวัติการแก้ไขระบบ (System Audit Log)"</h2>
                 <div class="table-wrap">
                     <table>
                         <thead>
@@ -574,17 +579,74 @@ pub fn SettingsView(
                             </tr>
                         </thead>
                         <tbody>
-                            <For
-                                each=move || state.get().holiday_logs
-                                key=|l| format!("{}-{}", l.timestamp, l.detail)
-                                children=move |log| view! {
-                                    <tr>
-                                        <td class="date-iso">{log.timestamp}</td>
-                                        <td><span class="badge badge-shift">{log.action}</span></td>
-                                        <td>{log.detail}</td>
-                                    </tr>
+                            {move || {
+                                let sys_logs: Vec<_> = state
+                                    .get()
+                                    .holiday_logs
+                                    .into_iter()
+                                    .filter(|l| !l.action.starts_with("LOGIN_"))
+                                    .collect();
+                                if sys_logs.is_empty() {
+                                    view! {
+                                        <tr>
+                                            <td colspan="3" class="muted" style="text-align:center; padding: 14px;">
+                                                "ยังไม่มีประวัติการแก้ไขระบบ"
+                                            </td>
+                                        </tr>
+                                    }.into_view()
+                                } else {
+                                    sys_logs.into_iter().map(|log| view! {
+                                        <tr>
+                                            <td class="date-iso">{log.timestamp}</td>
+                                            <td><span class="badge badge-shift">{log.action}</span></td>
+                                            <td>{log.detail}</td>
+                                        </tr>
+                                    }).collect_view()
                                 }
-                            />
+                            }}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            // Admin Login History Card (Passkey / Password + 2FA logins)
+            <div class="card">
+                <h2 class="card-title">"ประวัติการเข้าสู่ระบบ (Admin Login History)"</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>"เวลา"</th>
+                                <th>"วิธีเข้าสู่ระบบ"</th>
+                                <th>"รายละเอียด"</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {move || {
+                                let login_logs: Vec<_> = state
+                                    .get()
+                                    .holiday_logs
+                                    .into_iter()
+                                    .filter(|l| l.action.starts_with("LOGIN_"))
+                                    .collect();
+                                if login_logs.is_empty() {
+                                    view! {
+                                        <tr>
+                                            <td colspan="3" class="muted" style="text-align:center; padding: 14px;">
+                                                "ยังไม่มีประวัติการเข้าสู่ระบบ"
+                                            </td>
+                                        </tr>
+                                    }.into_view()
+                                } else {
+                                    login_logs.into_iter().map(|log| view! {
+                                        <tr>
+                                            <td class="date-iso">{log.timestamp}</td>
+                                            <td><span class="badge badge-ok">{log.action}</span></td>
+                                            <td>{log.detail}</td>
+                                        </tr>
+                                    }).collect_view()
+                                }
+                            }}
                         </tbody>
                     </table>
                 </div>

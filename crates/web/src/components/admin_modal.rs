@@ -139,6 +139,27 @@ pub fn AdminModal(
                 limiter.last_used_totp_step = step;
             }
             save_rate_limiter(&limiter);
+
+            let used_2fa = st.admin_auth.totp_enabled;
+            let mut synced_state = None;
+            set_state.update(|s| {
+                s.push_log(
+                    now_iso_bkk(),
+                    "admin",
+                    "LOGIN_PASSWORD",
+                    if used_2fa {
+                        "เข้าสู่ระบบ Admin ด้วยรหัสผ่าน + 2FA".to_string()
+                    } else {
+                        "เข้าสู่ระบบ Admin ด้วยรหัสผ่าน".to_string()
+                    },
+                );
+                save_state(s);
+                synced_state = Some(s.clone());
+            });
+            if let Some(s) = synced_state {
+                auto_sync_if_configured(s, on_toast);
+            }
+
             set_admin_unlocked(true);
             set_is_admin.set(true);
             set_password.set(String::new());
