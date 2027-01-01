@@ -56,7 +56,6 @@ pub fn SettingsView(
 ) -> impl IntoView {
     let (gh_token, set_gh_token) = create_signal(load_gh_token());
     let (syncing, set_syncing) = create_signal(false);
-    let (pulling, set_pulling) = create_signal(false);
     let (new_pw, set_new_pw) = create_signal(String::new());
 
     // Passkey & Biometrics enrollment signals
@@ -126,31 +125,33 @@ pub fn SettingsView(
         }
     };
 
-    let pull_from_github = move |_| {
-        set_pulling.set(true);
-        spawn_local(async move {
-            match fetch_remote_state().await {
-                Some(remote) => {
-                    save_state(&remote);
-                    set_state.set(remote);
-                    on_toast.call("ดึงรายการอุปกรณ์และข้อมูลล่าสุดจาก GitHub แล้ว".to_string());
-                }
-                None => on_toast.call("ไม่สามารถดึงข้อมูลล่าสุดจาก GitHub ได้ในขณะนี้".to_string()),
-            }
-            set_pulling.set(false);
-        });
-    };
-
-    let push_github = move |_| {
-        touch_admin_session();
-        let token = gh_token.get();
-        save_gh_token(&token);
-        let st = state.get();
+    let sync_with_github = move |_| {
+        let admin_mode = is_admin.get();
+        let token = gh_token.get().trim().to_string();
+        if admin_mode {
+            touch_admin_session();
+            save_gh_token(&token);
+        }
+        let local_st = state.get();
         set_syncing.set(true);
         spawn_local(async move {
-            match push_state_to_github(&token, DEFAULT_GH_OWNER, DEFAULT_GH_REPO, &st).await {
-                Ok(()) => on_toast.call("บันทึก Token และซิงค์ข้อมูลขึ้น GitHub สำเร็จแล้ว".to_string()),
-                Err(e) => on_toast.call(e),
+            let remote_opt = fetch_remote_state().await;
+            if let Some(remote) = remote_opt {
+                if remote.updated_at > local_st.updated_at || !admin_mode || token.is_empty() {
+                    save_state(&remote);
+                    set_state.set(remote);
+                    on_toast.call("ดึงข้อมูลและรายการอุปกรณ์ล่าสุดจาก GitHub แล้ว".to_string());
+                    set_syncing.set(false);
+                    return;
+                }
+            }
+            if admin_mode && !token.is_empty() {
+                match push_state_to_github(&token, DEFAULT_GH_OWNER, DEFAULT_GH_REPO, &local_st).await {
+                    Ok(()) => on_toast.call("ซิงค์ข้อมูลและรายการอุปกรณ์กับ GitHub สำเร็จแล้ว".to_string()),
+                    Err(e) => on_toast.call(e),
+                }
+            } else {
+                on_toast.call("ไม่สามารถเชื่อมต่อ GitHub ได้ในขณะนี้".to_string());
             }
             set_syncing.set(false);
         });
@@ -353,7 +354,7 @@ pub fn SettingsView(
 
     view! {
         <div class="card">
-            <h2 class="card-title">"การตั้งค่าคลินิกและการสำรองข้อมูล"</h2>
+            <h2 class="card-title">"การตั้งค่าคลินิก การสำรองข้อมูล & ซิงค์ GitHub"</h2>
             <div class="controls-row">
                 <div class="field">
                     <label>"โหมดเกลี่ยวันนัดเริ่มต้น"</label>
@@ -381,14 +382,35 @@ pub fn SettingsView(
                         <option value="none">"ไม่เกลี่ย (เลื่อนเฉพาะวันหยุด)"</option>
                     </select>
                 </div>
-                <button class="btn" on:click=export_json>"คัดลอกไฟล์สำรอง (JSON Backup)"</button>
-                <button class="btn btn-soft" disabled=move || pulling.get() on:click=pull_from_github>
-                    {move || if pulling.get() { "กำลังดึงข้อมูล..." } else { "ดึงข้อมูลล่าสุดจาก GitHub" }}
+                <button type="button" class="btn btn-primary" disabled=move || syncing.get() on:click=sync_with_github>
+                    {move || if syncing.get() { "กำลังซิงค์ข้อมูล..." } else { "ซิงค์ข้อมูลกับ GitHub" }}
                 </button>
+                <button type="button" class="btn" on:click=export_json>"คัดลอกไฟล์สำรอง (JSON)"</button>
             </div>
             <p class="muted" style="margin-top: 10px; margin-bottom: 0;">
-                "ระบบสำรองข้อมูลอัตโนมัติในโฟลเดอร์ backups/ บน GitHub ทุกสัปดาห์ และแยกไฟล์ข้อมูลคลินิกออกจากโค้ดโปรแกรม ทำให้การอัปเดตเวอร์ชันใหม่จะไม่ทับวันหยุด อุปกรณ์ Admin ผู้ช่วย หรือ 2FA ที่ตั้งค่าไว้"
+                "ทุกอุปกรณ์ดึงข้อมูลล่าสุดจาก GitHub อัตโนมัติทันทีที่เปิดแอปและทุก 60 วินาที พร้อมสำรองข้อมูลอัตโนมัติในโฟลเดอร์ backups/ ทุกสัปดาห์"
             </p>
+            {move || is_admin.get().then(|| view! {
+                <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+                    <div class="controls-row">
+                        <div class="field" style="flex: 1;">
+                            <label>"GitHub Fine-Grained Personal Access Token (Auto-Sync ข้ามอุปกรณ์ • จำไว้ในเครื่องนี้)"</label>
+                            <PasswordInput
+                                value=gh_token
+                                on_input=Callback::new(move |v: String| {
+                                    set_gh_token.set(v.clone());
+                                    save_gh_token(&v);
+                                })
+                                placeholder="github_pat_..."
+                                autocomplete="off"
+                            />
+                        </div>
+                        {move || (!gh_token.get().trim().is_empty()).then(|| view! {
+                            <button type="button" class="btn btn-danger" on:click=clear_token>"ล้าง Token"</button>
+                        })}
+                    </div>
+                </div>
+            })}
             {move || (!is_admin.get()).then(|| view! {
                 <p class="muted" style="margin-top: 8px; margin-bottom: 0;">
                     "เฉพาะผู้ดูแลระบบหลัก (Admin) เท่านั้นที่สามารถจัดการอุปกรณ์ ผู้ช่วยผู้ดูแลระบบ ตั้งค่า 2FA หรือเปิด Auto-Sync ได้"
@@ -648,7 +670,7 @@ pub fn SettingsView(
 
                 <div class="controls-row" style="margin: 12px 0 14px; padding: 12px; border-radius: 12px; background: var(--surface-subtle);">
                     <div class="field">
-                        <label>"ชื่อผู้ใช้ (ภาษาอังกฤษ 3–32 ตัว)"</label>
+                        <label>"ชื่อผู้ใช้ (ภาษาอังกฤษ 3-32 ตัว)"</label>
                         <input
                             type="text"
                             maxlength="32"
@@ -878,7 +900,7 @@ pub fn SettingsView(
             <div class="card">
                 <div class="controls-row" style="align-items: center; margin-bottom: 8px;">
                     <div>
-                        <h2 class="card-title" style="margin: 0 0 2px;">"จัดการอุปกรณ์ผู้ดูแลระบบ (Admin Devices & Passkey)"</h2>
+                        <h2 class="card-title" style="margin: 0 0 2px;">"จัดการอุปกรณ์และความปลอดภัยผู้ดูแลระบบ (Passkey, 2FA & รหัสผ่าน)"</h2>
                         <div class="muted">
                             {move || {
                                 let list = state.get().admin_auth.passkeys;
@@ -887,14 +909,6 @@ pub fn SettingsView(
                             }}
                         </div>
                     </div>
-                    <div class="spacer"></div>
-                    <button
-                        class="btn btn-sm btn-soft"
-                        disabled=move || pulling.get()
-                        on:click=pull_from_github
-                    >
-                        {move || if pulling.get() { "กำลังซิงค์..." } else { "ซิงค์รายการอุปกรณ์จาก GitHub" }}
-                    </button>
                 </div>
 
                 <p class="muted" style="margin-top: 4px; margin-bottom: 12px;">
@@ -1135,12 +1149,11 @@ pub fn SettingsView(
                         }
                     }}
                 </div>
-            </div>
 
-            // 2FA (Google Authenticator / TOTP) + Password Card
-            <div class="card">
-                <div class="controls-row" style="align-items: center; margin-bottom: 10px;">
-                    <h2 class="card-title" style="margin: 0;">"ยืนยันตัวตน 2 ชั้น (2FA Authenticator) & รหัสผ่าน"</h2>
+                // 2FA (Google Authenticator / TOTP) + Password Sub-section (merged into Admin Security card)
+                <div style="margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border);">
+                    <div class="controls-row" style="align-items: center; margin-bottom: 10px;">
+                        <h3 class="card-title" style="margin: 0; font-size: 16px;">"ยืนยันตัวตน 2 ชั้น (2FA Authenticator) & รหัสผ่าน"</h3>
                     <div class="spacer"></div>
                     {move || if state.get().admin_auth.totp_enabled {
                         view! { <span class="badge badge-ok">"2FA: เปิดใช้งานอยู่"</span> }.into_view()
@@ -1224,39 +1237,8 @@ pub fn SettingsView(
                             autocomplete="new-password"
                         />
                     </div>
-                    <button class="btn" on:click=change_password>"เปลี่ยนรหัสผ่าน"</button>
-                </div>
-            </div>
-
-            // Auto-Sync Card
-            <div class="card">
-                <h2 class="card-title">"Auto-Sync ข้ามอุปกรณ์ทั้งหมดอัตโนมัติ (Admin)"</h2>
-                <p class="muted" style="margin-top: 0;">
-                    "ทุกอุปกรณ์ (คอมพิวเตอร์และมือถือ) จะดึงข้อมูลล่าสุดจาก GitHub อัตโนมัติทันทีที่เปิดแอปและทุก 60 วินาที เมื่อกรอก GitHub Fine-Grained PAT ด้านล่างครั้งเดียว ระบบจะจำไว้ในเครื่องนี้ (ไม่หายเมื่อออกจากระบบหรือปิดแอป) และซิงค์ทุกการแก้ไขวันหยุด อุปกรณ์ Admin ผู้ช่วย หรือ 2FA ข้ามอุปกรณ์ให้อัตโนมัติ"
-                </p>
-                <div class="controls-row">
-                    <div class="field" style="flex: 1;">
-                        <label>"GitHub Fine-Grained Personal Access Token (จำไว้ในเครื่องนี้ • ป้องกันด้วยสิทธิ์ Admin)"</label>
-                        <PasswordInput
-                            value=gh_token
-                            on_input=Callback::new(move |v: String| {
-                                set_gh_token.set(v.clone());
-                                save_gh_token(&v);
-                            })
-                            placeholder="github_pat_..."
-                            autocomplete="off"
-                        />
+                    <button type="button" class="btn" on:click=change_password>"เปลี่ยนรหัสผ่าน"</button>
                     </div>
-                    <button
-                        class="btn btn-primary"
-                        disabled=move || syncing.get()
-                        on:click=push_github
-                    >
-                        {move || if syncing.get() { "กำลังซิงค์..." } else { "เชื่อมต่อ & ซิงค์ทันที" }}
-                    </button>
-                    {move || (!gh_token.get().trim().is_empty()).then(|| view! {
-                        <button class="btn btn-danger" on:click=clear_token>"ล้าง Token"</button>
-                    })}
                 </div>
             </div>
 

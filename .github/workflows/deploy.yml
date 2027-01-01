@@ -65,16 +65,16 @@ jobs:
             cp clinic_state.example.json clinic_state.json
           fi
 
-      - name: Download Sarabun TTF fonts for crisp Thai E-Ink rendering
+      - name: Download IBM Plex Sans Thai TTF fonts for bezel-safe E-Ink rendering
         run: |
           mkdir -p crates/eink-gen/fonts
-          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/sarabun/Sarabun-Bold.ttf" -o crates/eink-gen/fonts/Sarabun-Bold.ttf
-          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/sarabun/Sarabun-SemiBold.ttf" -o crates/eink-gen/fonts/Sarabun-SemiBold.ttf
-          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/sarabun/Sarabun-Medium.ttf" -o crates/eink-gen/fonts/Sarabun-Medium.ttf
-          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/sarabun/Sarabun-Regular.ttf" -o crates/eink-gen/fonts/Sarabun-Regular.ttf
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsansthai/IBMPlexSansThai-Bold.ttf" -o crates/eink-gen/fonts/IBMPlexSansThai-Bold.ttf
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsansthai/IBMPlexSansThai-SemiBold.ttf" -o crates/eink-gen/fonts/IBMPlexSansThai-SemiBold.ttf
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsansthai/IBMPlexSansThai-Medium.ttf" -o crates/eink-gen/fonts/IBMPlexSansThai-Medium.ttf
+          curl -fsSL "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsansthai/IBMPlexSansThai-Regular.ttf" -o crates/eink-gen/fonts/IBMPlexSansThai-Regular.ttf
 
-      - name: Generate daily E-Ink BMP (400x300 3-color Sarabun Thai)
-        run: cargo run --release -p rjvax-eink-gen -- clinic_state.json crates/web/public/daily_note.bmp crates/eink-gen/fonts/Sarabun-Bold.ttf
+      - name: Generate daily E-Ink BMP (400x300 3-color IBM Plex Sans Thai)
+        run: cargo run --release -p rjvax-eink-gen -- clinic_state.json crates/web/public/daily_note.bmp crates/eink-gen/fonts/IBMPlexSansThai-Bold.ttf
 
       - name: Build Leptos WebAssembly PWA
         working-directory: crates/web

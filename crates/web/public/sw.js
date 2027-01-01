@@ -1,4 +1,4 @@
-const CACHE_NAME = "rjvax-rust-v4.5.0";
+const CACHE_NAME = "rjvax-rust-v4.6.0";
 self.addEventListener("install", (event) => {
   self.skipWaiting();
 });

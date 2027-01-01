@@ -1,10 +1,9 @@
 #![forbid(unsafe_code)]
-//! Pure-Rust Thai Sarabun generator for Waveshare 4.2" 3-Color E-Ink (400x300 BMP).
-//! Engineered for razor-sharp 1-bit E-Ink legibility:
-//! - Integer-aligned font sizes & line heights (eliminates subpixel blur)
-//! - Sarabun SemiBold / Medium weights (keeps Thai loops open without clogging)
-//! - Calibrated alpha threshold (148 dark-on-white / 132 white-on-red)
-//! - Red accent frame strictly on Follow-Up rows (ติดตามครั้ง 1-2); all other rows crisp Black
+//! Pure-Rust Thai E-Ink generator for Waveshare 4.2" 3-Color E-Ink (400x300 BMP).
+//! v4.6.0 Bezel-Safe & Loopless Typography Edition:
+//! - 4-side safe bezel margin (10px left/right, 8px top/bottom) so plastic/3D cases never clip UI
+//! - Loopless IBM Plex Sans Thai (Bold / SemiBold / Medium) for razor-sharp 1-bit E-Ink legibility
+//! - Rounded Red header banner + framed Red Follow-Up highlight box + subtle Group-3 accent
 
 use chrono::{FixedOffset, Timelike, Utc};
 use cosmic_text::{
@@ -20,6 +19,11 @@ use std::path::Path;
 
 const WIDTH: usize = 400;
 const HEIGHT: usize = 300;
+
+// Safe bezel margins for 3D-printed / plastic Waveshare 4.2" enclosures
+const MARGIN_X: usize = 10;
+const MARGIN_Y: usize = 8;
+const INNER_W: usize = WIDTH - MARGIN_X * 2; // 380px
 
 #[derive(Clone, Copy)]
 enum Ink {
@@ -63,9 +67,41 @@ impl Canvas {
         }
     }
 
+    /// Draws a crisp integer rounded rectangle (radius 4px) for modern E-Ink polish.
+    fn fill_rounded_rect(&mut self, x0: usize, y0: usize, w: usize, h: usize, r: usize, ink: Ink) {
+        let r = r.min(w / 2).min(h / 2);
+        for dy in 0..h {
+            let inset = if dy < r {
+                let d = r - dy;
+                (r as f32 - ((r * r - d * d) as f32).sqrt()).ceil() as usize
+            } else if dy >= h - r {
+                let d = dy - (h - r) + 1;
+                (r as f32 - ((r * r - d * d) as f32).sqrt()).ceil() as usize
+            } else {
+                0
+            };
+            let start_x = x0 + inset;
+            let end_x = (x0 + w).saturating_sub(inset).min(WIDTH);
+            let py = y0 + dy;
+            if py < HEIGHT {
+                for x in start_x..end_x {
+                    self.pixels[py * WIDTH + x] = ink;
+                }
+            }
+        }
+    }
+
     fn draw_hline(&mut self, x0: usize, y: usize, w: usize, ink: Ink) {
         if y < HEIGHT {
             for x in x0..(x0 + w).min(WIDTH) {
+                self.pixels[y * WIDTH + x] = ink;
+            }
+        }
+    }
+
+    fn draw_vline(&mut self, x: usize, y0: usize, h: usize, ink: Ink) {
+        if x < WIDTH {
+            for y in y0..(y0 + h).min(HEIGHT) {
                 self.pixels[y * WIDTH + x] = ink;
             }
         }
@@ -125,10 +161,11 @@ enum TextAlign {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn draw_sarabun(
+fn draw_text(
     canvas: &mut Canvas,
     font_system: &mut FontSystem,
     swash_cache: &mut SwashCache,
+    family_name: &str,
     text: &str,
     font_size_px: u32,
     line_height_px: u32,
@@ -148,7 +185,9 @@ fn draw_sarabun(
         Some((line_height_px + 12) as f32),
     );
 
-    let attrs = Attrs::new().family(Family::Name("Sarabun")).weight(weight);
+    let attrs = Attrs::new()
+        .family(Family::Name(family_name))
+        .weight(weight);
     buffer.set_text(font_system, text, attrs, Shaping::Advanced);
     buffer.shape_until_scroll(font_system, false);
 
@@ -179,9 +218,12 @@ fn draw_sarabun(
     );
 }
 
-fn load_font_if_exists(font_system: &mut FontSystem, path: &str) {
+fn load_font_if_exists(font_system: &mut FontSystem, path: &str) -> bool {
     if let Ok(bytes) = fs::read(path) {
         font_system.db_mut().load_font_data(bytes);
+        true
+    } else {
+        false
     }
 }
 
@@ -192,7 +234,7 @@ fn main() {
     let font_path = args
         .get(3)
         .map(|s| s.as_str())
-        .unwrap_or("crates/eink-gen/fonts/Sarabun-Bold.ttf");
+        .unwrap_or("crates/eink-gen/fonts/IBMPlexSansThai-Bold.ttf");
 
     let state = fs::read_to_string(state_path)
         .ok()
@@ -200,13 +242,25 @@ fn main() {
         .unwrap_or_default();
 
     let mut font_system = FontSystem::new();
-    load_font_if_exists(&mut font_system, font_path);
+    let loaded_primary = load_font_if_exists(&mut font_system, font_path);
     for variant in ["SemiBold", "Medium", "Regular"] {
         let alt = font_path.replace("Bold", variant);
         if alt != font_path {
             load_font_if_exists(&mut font_system, &alt);
         }
     }
+
+    let family_name = if loaded_primary && font_path.contains("IBMPlexSansThai") {
+        "IBM Plex Sans Thai"
+    } else {
+        // Fallback to Sarabun if IBM Plex Sans Thai is not supplied
+        if !loaded_primary {
+            load_font_if_exists(&mut font_system, "crates/eink-gen/fonts/Sarabun-Bold.ttf");
+            load_font_if_exists(&mut font_system, "crates/eink-gen/fonts/Sarabun-SemiBold.ttf");
+        }
+        "Sarabun"
+    };
+
     let mut swash_cache = SwashCache::new();
 
     let ict = FixedOffset::east_opt(7 * 3600).expect("valid ICT offset");
@@ -218,33 +272,40 @@ fn main() {
 
     let mut canvas = Canvas::new();
 
-    // 1. Crisp Top Header Banner (y: 0..40): White Sarabun Bold 24px on Red
-    let header_h = 40usize;
-    canvas.fill_rect(0, 0, WIDTH, header_h, Ink::Red);
+    // 1. Bezel-Safe Rounded Red Header Pill (x: 10..390, y: 8..44, h: 36px)
+    let header_h = 36usize;
+    canvas.fill_rounded_rect(MARGIN_X, MARGIN_Y, INNER_W, header_h, 5, Ink::Red);
 
     let header_date = format_thai_date(target_base);
-    draw_sarabun(
+    draw_text(
         &mut canvas,
         &mut font_system,
         &mut swash_cache,
+        family_name,
         &header_date,
-        24,
-        32,
-        4,
+        21,
+        28,
+        (MARGIN_Y + 4) as i32,
         TextAlign::Center((WIDTH / 2) as i32),
         Ink::White,
         Weight::BOLD,
-        132,
+        128,
     );
 
-    // 2. Full-height 9-row table (y: 44..298) with clean breathing room around Follow-Up Red box
-    //    Integer-snapped row Y positions (no Thai vowels touching horizontal dividers)
-    let row_tops: [i32; 9] = [44, 71, 98, 125, 157, 185, 217, 244, 271];
+    // 2. Bezel-Safe 9-Row Schedule (y: 49..292, leaving 8px bottom margin & 10px L/R margin)
+    //    Row pitch: 25px for Group 1 & 3, 27px inside Red Follow-Up highlight box
+    let row_tops: [i32; 9] = [50, 75, 100, 125, 156, 183, 214, 239, 264];
 
-    // Red-framed highlight strictly for Follow-Up rows (ติดตามครั้ง 1 & 2)
-    canvas.fill_rect(6, 153, 5, 60, Ink::Red);
-    canvas.draw_hline(6, 153, WIDTH - 12, Ink::Red);
-    canvas.draw_hline(6, 212, WIDTH - 12, Ink::Red);
+    // Framed Red highlight box strictly for Follow-Up rows (ติดตามครั้ง 1 & 2)
+    let fu_y = 152usize;
+    let fu_h = 58usize;
+    canvas.fill_rect(MARGIN_X, fu_y, 5, fu_h, Ink::Red);
+    canvas.draw_hline(MARGIN_X, fu_y, INNER_W, Ink::Red);
+    canvas.draw_hline(MARGIN_X, fu_y + fu_h - 1, INNER_W, Ink::Red);
+    canvas.draw_vline(MARGIN_X + INNER_W - 1, fu_y, fu_h, Ink::Red);
+
+    // Subtle crisp Black left accent bar for Group 3 (7 วัน / 7 เดือน / 1 ปี)
+    canvas.fill_rect(MARGIN_X, 214, 3, 75, Ink::Black);
 
     for (idx, item) in items.iter().enumerate().take(9) {
         let y_row = row_tops[idx];
@@ -252,46 +313,59 @@ fn main() {
         let is_occasional = item.group == IntervalGroup::Occasional;
 
         if matches!(idx, 1 | 2 | 3 | 7 | 8) {
-            canvas.draw_dotted_hline(12, (y_row - 1) as usize, WIDTH - 24, Ink::Black);
+            let line_x = if is_occasional { MARGIN_X + 8 } else { MARGIN_X + 4 };
+            let line_w = INNER_W.saturating_sub(if is_occasional { 12 } else { 8 });
+            canvas.draw_dotted_hline(line_x, (y_row - 1) as usize, line_w, Ink::Black);
         } else if idx == 5 {
-            canvas.draw_dotted_hline(18, (y_row - 1) as usize, WIDTH - 30, Ink::Red);
+            canvas.draw_dotted_hline(MARGIN_X + 10, (y_row - 1) as usize, INNER_W - 18, Ink::Red);
         }
 
         let text_ink = if is_followup { Ink::Red } else { Ink::Black };
-        let left_x = if is_followup { 18 } else { 12 };
-        let label_weight = if is_occasional {
-            Weight::MEDIUM
+        let left_x = if is_followup {
+            (MARGIN_X + 11) as i32
+        } else if is_occasional {
+            (MARGIN_X + 9) as i32
         } else {
-            Weight::SEMIBOLD
+            (MARGIN_X + 5) as i32
+        };
+        let right_x = (WIDTH - MARGIN_X - 6) as i32;
+
+        let (font_px, line_px, label_w, date_w) = if is_followup {
+            (19u32, 25u32, Weight::BOLD, Weight::BOLD)
+        } else if is_occasional {
+            (18u32, 24u32, Weight::MEDIUM, Weight::SEMIBOLD)
+        } else {
+            (18u32, 24u32, Weight::SEMIBOLD, Weight::SEMIBOLD)
         };
 
-        // Integer 20px Sarabun SemiBold/Medium + calibrated 148 threshold -> open loops, zero jagged halos
-        draw_sarabun(
+        draw_text(
             &mut canvas,
             &mut font_system,
             &mut swash_cache,
+            family_name,
             &item.label,
-            20,
-            26,
+            font_px,
+            line_px,
             y_row,
             TextAlign::Left(left_x),
             text_ink,
-            label_weight,
-            148,
+            label_w,
+            142,
         );
 
-        draw_sarabun(
+        draw_text(
             &mut canvas,
             &mut font_system,
             &mut swash_cache,
+            family_name,
             &item.thai_display,
-            20,
-            26,
+            font_px,
+            line_px,
             y_row,
-            TextAlign::Right((WIDTH - 12) as i32),
+            TextAlign::Right(right_x),
             text_ink,
-            Weight::SEMIBOLD,
-            148,
+            date_w,
+            142,
         );
     }
 
@@ -300,7 +374,7 @@ fn main() {
     }
     fs::write(out_path, canvas.to_bmp_bytes()).expect("Failed to write daily_note.bmp");
     println!(
-        "Generated crisp Sarabun SemiBold E-Ink BMP {} ({}x{}) for {}",
-        out_path, WIDTH, HEIGHT, header_date
+        "Generated bezel-safe {} E-Ink BMP {} ({}x{}) for {}",
+        family_name, out_path, WIDTH, HEIGHT, header_date
     );
 }

@@ -1,4 +1,4 @@
-/* RJ.VaxClinic 4.5.0 — Calm Medical UI (Desktop 5x1, Mobile 1x1 + Day/Week Nav, Alert Red Banner, A4 Print Top Whitespace) */
+/* RJ.VaxClinic 4.6.0 — Calm Medical UI (Desktop 5x1, Mobile 1x1 + Day/Week Nav, Alert Red Banner, A4 Print Top Whitespace) */
 :root {
   --bg: #F8FAFC;
   --surface: #FFFFFF;
@@ -782,11 +782,19 @@ tbody tr:last-child td { border-bottom: none; }
   margin: 7mm;
 }
 
+@page {
+  size: A4 portrait;
+  margin: 10mm 10mm 8mm 10mm;
+}
+
 @media print {
   html, body {
     background: #FFFFFF !important;
     color: #000000 !important;
     font-size: 11pt !important;
+    height: 279mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
@@ -805,12 +813,14 @@ tbody tr:last-child td { border-bottom: none; }
 
   .app-shell {
     max-width: 100% !important;
-    min-height: 278mm !important;
+    height: 279mm !important;
+    min-height: 279mm !important;
     display: flex !important;
     flex-direction: column !important;
     justify-content: flex-end !important;
-    padding: 0 !important;
+    padding: 24mm 0 0 0 !important;
     margin: 0 !important;
+    box-sizing: border-box !important;
   }
 
   .print-only-header {
@@ -1120,7 +1130,7 @@ tr.row-suspended td:nth-child(2) {
 }
 
 /* =========================================================================
-   v4.5.0 UI Polish: Equal-Height Side-by-Side Calculator, Single-Row Stepper
+   v4.6.0 UI Polish: Equal-Height Side-by-Side Calculator, Single-Row Stepper
    & Ad-Hoc Input, Stacked Mobile Action Buttons & Clean Mobile History Cards
    ========================================================================= */
 
@@ -1464,7 +1474,7 @@ tr.row-suspended td:nth-child(2) {
 }
 
 /* =========================================================================
-   v4.5.0 Components: Press-and-Hold Password Eye, Inline Pencil Rename,
+   v4.6.0 Components: Press-and-Hold Password Eye, Inline Pencil Rename,
    Mobile Entity Button Cards & Detail/Manage Pop-ups
    ========================================================================= */
 .pw-input-wrap {

@@ -130,7 +130,7 @@ pub struct ClinicState {
 impl Default for ClinicState {
     fn default() -> Self {
         Self {
-            version: "4.5.0".to_string(),
+            version: "4.6.0".to_string(),
             updated_at: "2027-01-01T15:00:00+07:00".to_string(),
             clinic: DEFAULT_CLINIC_NAME.to_string(),
             balance_mode: "max_2".to_string(),
@@ -175,7 +175,7 @@ pub fn sanitize_label(input: &str, max_chars: usize) -> Result<String, &'static 
 pub fn sanitize_username(input: &str) -> Result<String, &'static str> {
     let lower = input.trim().to_lowercase();
     if lower.len() < 3 || lower.len() > 32 {
-        return Err("ชื่อผู้ใช้ต้องยาว 3–32 ตัวอักษร");
+        return Err("ชื่อผู้ใช้ต้องยาว 3-32 ตัวอักษร");
     }
     if lower == "admin" || lower == "system" {
         return Err("ไม่สามารถใช้ชื่อผู้ใช้สงวน (admin / system) ได้");

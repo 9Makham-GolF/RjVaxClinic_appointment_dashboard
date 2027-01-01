@@ -176,13 +176,13 @@ pub fn CalculatorView(
         <div class="weekly-header-bar no-print">
             <h2 class="weekly-heading">
                 {move || format!(
-                    "ตารางวันนัดหมายประจำสัปดาห์ {} – {}",
+                    "ตารางวันนัดหมายประจำสัปดาห์ {} - {}",
                     format_thai_date(week_monday()),
                     format_thai_date(week_friday())
                 )}
             </h2>
             <button class="btn btn-primary" on:click=move |_| trigger_print()>
-                "พิมพ์กระดาษ A4 (จ.–ศ.)"
+                "พิมพ์กระดาษ A4 (จ.-ศ.)"
             </button>
         </div>
 
