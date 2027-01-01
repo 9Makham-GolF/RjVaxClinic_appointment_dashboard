@@ -1,4 +1,4 @@
-/* RJ.VaxClinic v3.4.0 — Calm Medical UI (Light-Only, 2x3 Weekly Cards, A4 Portrait 2x3 Print) */
+/* RJ.VaxClinic v3.5.0 — Calm Medical UI (Light-Only, Desktop 5x1, Mobile 1x1, A4 Portrait 2x3 Print, Manual Calculator) */
 :root {
   --bg: #F8FAFC;
   --surface: #FFFFFF;
@@ -40,9 +40,14 @@ html, body {
 }
 
 .app-shell {
-  max-width: 1080px;
+  max-width: 1460px;
   margin: 0 auto;
-  padding: 18px 16px 44px;
+  padding: 16px 16px 44px;
+}
+
+.narrow-container {
+  max-width: 980px;
+  margin: 0 auto;
 }
 
 .topbar {
@@ -61,15 +66,15 @@ html, body {
 }
 
 .brand-logo {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
   display: block;
   flex-shrink: 0;
   background: transparent;
 }
 
-.brand-title { margin: 0; font-size: 20px; font-weight: 700; color: var(--primary); }
+.brand-title { margin: 0; font-size: 21px; font-weight: 700; color: var(--primary); }
 .brand-sub { margin: 0; font-size: 13px; color: var(--text-muted); }
 .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
@@ -156,17 +161,55 @@ html, body {
 .legend-followup { background: var(--followup-bg); color: var(--followup-text); border-color: #BAE6FD; }
 .legend-extra { background: var(--extra-bg); color: var(--text-muted); }
 
-/* 2x3 Weekly Card Grid (Mon-Fri + Note Card) */
-.weekly-grid-2x3 {
+/* Desktop: 5x1 Weekly Grid (Mon-Fri, NO Note Card) */
+.weekly-grid-5x1 {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
   margin-bottom: 16px;
 }
 
-@media (max-width: 720px) {
-  .weekly-grid-2x3 {
+.note-card {
+  display: none;
+}
+
+.day-card-mobile-only {
+  display: none;
+}
+
+.mobile-day-nav {
+  display: none;
+}
+
+.desktop-week-nav {
+  display: block;
+}
+
+/* Mobile & Narrow Screens: 1x1 Single-Day Card + Prev/Today/Next Day Bar */
+@media (max-width: 900px) {
+  .weekly-grid-5x1 {
     grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .day-card-week {
+    display: none;
+  }
+
+  .day-card-week.day-card-mobile-selected {
+    display: flex;
+  }
+
+  .day-card-mobile-only {
+    display: flex;
+  }
+
+  .desktop-week-nav {
+    display: none;
+  }
+
+  .mobile-day-nav {
+    display: block;
   }
 }
 
@@ -194,7 +237,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 14px;
+  gap: 6px;
+  padding: 9px 10px;
   background: var(--primary-soft);
   border-bottom: 1px solid var(--primary-border);
 }
@@ -206,8 +250,9 @@ html, body {
 
 .day-card-title {
   font-weight: 700;
-  font-size: 16px;
+  font-size: 14.5px;
   color: var(--primary);
+  white-space: nowrap;
 }
 
 .day-card-closed .day-card-title {
@@ -217,28 +262,31 @@ html, body {
 .day-status-open {
   font-size: 11px;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: #FFFFFF;
   color: var(--primary);
+  white-space: nowrap;
 }
 
 .day-status-today {
   font-size: 11px;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: var(--primary);
   color: #FFFFFF;
+  white-space: nowrap;
 }
 
 .day-status-closed {
   font-size: 11px;
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: var(--danger);
   color: #FFFFFF;
+  white-space: nowrap;
 }
 
 .day-closed-body {
@@ -247,24 +295,24 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 36px 16px;
+  padding: 36px 12px;
   text-align: center;
 }
 
 .day-closed-label {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   color: var(--danger);
 }
 
 .day-closed-reason {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-muted);
   margin-top: 4px;
 }
 
 .day-rows {
-  padding: 6px 10px 8px;
+  padding: 6px 8px 8px;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -275,7 +323,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 5px 10px;
+  gap: 6px;
+  padding: 5px 7px;
   border-radius: 8px;
 }
 
@@ -288,10 +337,11 @@ html, body {
 .vax-row-month .vax-label {
   font-weight: 700;
   color: var(--text);
-  font-size: 15px;
+  font-size: 13.5px;
+  white-space: nowrap;
 }
 
-/* Follow-up rows (ติดตามครั้ง 1, ติดตามครั้ง 2) — clearly distinct */
+/* Follow-up rows (ติดตามครั้ง 1, ติดตามครั้ง 2) */
 .vax-row-followup {
   background: var(--followup-bg);
   border-left: 4px solid var(--followup-border);
@@ -301,7 +351,8 @@ html, body {
 .vax-row-followup .vax-label {
   font-weight: 700;
   color: var(--followup-text);
-  font-size: 15px;
+  font-size: 13.5px;
+  white-space: nowrap;
 }
 
 .vax-row-followup .vax-date {
@@ -317,13 +368,16 @@ html, body {
 .vax-row-extra .vax-label {
   font-weight: 600;
   color: #475569;
-  font-size: 14px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 .vax-date {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 13.5px;
   color: var(--text);
+  white-space: nowrap;
+  text-align: right;
 }
 
 .vax-date-shifted {
@@ -331,56 +385,21 @@ html, body {
 }
 
 .vax-shift {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--warn);
 }
 
-/* 6th Card: Note Box */
-.note-card-header {
-  background: #F8FAFC;
-  border-bottom: 1px solid var(--border);
+@media (max-width: 900px) {
+  .day-card-title { font-size: 16px; }
+  .vax-row { padding: 7px 10px; }
+  .vax-row-month .vax-label,
+  .vax-row-followup .vax-label,
+  .vax-date { font-size: 15.5px; }
+  .vax-row-extra .vax-label { font-size: 14.5px; }
 }
 
-.note-card-header .day-card-title {
-  color: #334155;
-}
-
-.note-subtitle {
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.note-body {
-  flex: 1;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-}
-
-.note-textarea {
-  flex: 1;
-  width: 100%;
-  min-height: 220px;
-  border: 1px dashed #CBD5E1;
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-family: inherit;
-  font-size: 15px;
-  line-height: 1.7;
-  color: var(--text);
-  background: #FCFDFE;
-  resize: vertical;
-  outline: none;
-}
-.note-textarea:focus {
-  border-color: var(--primary);
-  background: #FFFFFF;
-}
-
-.note-print-area { display: none; }
-
-/* Week Footer Controls (below table) */
+/* Week & Mobile Day Footer Controls */
 .week-footer-controls {
   padding: 12px 16px;
 }
@@ -397,6 +416,212 @@ html, body {
   align-items: center;
   gap: 6px;
   margin-left: 8px;
+}
+
+.mobile-day-btns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mobile-day-btns .btn {
+  padding: 10px 6px;
+  font-size: 14px;
+  text-align: center;
+}
+
+.mobile-day-jump {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* =========================================================================
+   Manual Date Calculator Tab (v2-Style Calculator)
+   ========================================================================= */
+.manual-calc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.calc-screen {
+  background: linear-gradient(180deg, #FDF2F8 0%, #FFFFFF 100%);
+  border: 1.5px solid var(--primary-border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.calc-expr {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.calc-result-date {
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--primary);
+  line-height: 1.25;
+  margin-bottom: 10px;
+}
+
+.calc-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.calc-meta-chip {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #334155;
+  background: var(--surface-subtle);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.badge-closed-calc {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.calc-section {
+  margin-bottom: 14px;
+}
+
+.calc-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.calc-base-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.calc-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.calc-sign-toggle,
+.calc-unit-group {
+  display: inline-flex;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+}
+
+.calc-pill {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.calc-pill.active {
+  background: var(--primary);
+  color: #FFFFFF;
+}
+
+.calc-number-input {
+  width: 110px;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.calc-keypad {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .calc-keypad {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .calc-result-date {
+    font-size: 24px;
+  }
+}
+
+.calc-key {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 10px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #FFFFFF;
+  color: var(--text);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, transform 0.08s;
+}
+
+.calc-key:hover {
+  background: var(--surface-subtle);
+  border-color: #CBD5E1;
+}
+
+.calc-key:active {
+  transform: scale(0.97);
+}
+
+.calc-key-month {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+
+.calc-key-month:hover {
+  background: #FCE7F3;
+}
+
+.calc-checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.manual-ref-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
 }
 
 .controls-row {
@@ -417,6 +642,7 @@ html, body {
 input[type="date"],
 input[type="text"],
 input[type="password"],
+input[type="number"],
 select {
   font-family: inherit;
   font-size: 15px;
@@ -578,6 +804,10 @@ tbody tr:last-child td { border-bottom: none; }
 .eink-meta-value { font-size: 15px; font-weight: 700; margin-top: 2px; }
 
 .print-only-header { display: none; }
+.note-print-area { display: none; }
+.note-card-header { background: #F8FAFC; border-bottom: 1px solid var(--border); }
+.note-card-header .day-card-title { color: #334155; }
+.note-body { flex: 1; padding: 10px 12px; display: flex; flex-direction: column; }
 
 /* =========================================================================
    A4 Portrait Print Layout — Exact v2 Style: 2 Columns x 3 Rows (Mon-Fri + Note)
@@ -601,7 +831,10 @@ tbody tr:last-child td { border-bottom: none; }
   .tabs,
   .notice-banner,
   .toast,
-  .modal-backdrop {
+  .modal-backdrop,
+  .day-card-mobile-only,
+  .desktop-week-nav,
+  .mobile-day-nav {
     display: none !important;
   }
 
@@ -622,8 +855,9 @@ tbody tr:last-child td { border-bottom: none; }
   }
 
   .print-logo {
-    width: 34px;
-    height: 34px;
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
   }
 
   .print-only-header h1 {
@@ -638,11 +872,16 @@ tbody tr:last-child td { border-bottom: none; }
     color: #334155;
   }
 
-  .weekly-grid-2x3 {
+  .weekly-grid-5x1 {
     display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 7px !important;
     margin-bottom: 0 !important;
+  }
+
+  .day-card-week,
+  .note-card {
+    display: flex !important;
   }
 
   .day-card {
@@ -706,13 +945,6 @@ tbody tr:last-child td { border-bottom: none; }
   .note-line {
     border-bottom: 1px dotted #94A3B8;
     height: 22px;
-  }
-
-  .note-print-text {
-    white-space: pre-wrap;
-    font-size: 10.5pt;
-    line-height: 1.6;
-    color: #0F172A;
   }
 
   .footer {

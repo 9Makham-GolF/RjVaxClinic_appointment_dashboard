@@ -2,6 +2,7 @@ use crate::components::admin_modal::AdminModal;
 use crate::components::calculator::CalculatorView;
 use crate::components::eink_view::EinkView;
 use crate::components::holidays_view::HolidaysView;
+use crate::components::manual_calc::ManualCalcView;
 use crate::components::settings_view::SettingsView;
 use crate::storage::{is_admin_unlocked, load_state, save_state, set_admin_unlocked};
 use crate::sync::fetch_remote_state;
@@ -9,7 +10,8 @@ use leptos::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ActiveTab {
-    Calculator,
+    Weekly,
+    ManualCalc,
     Eink,
     Holidays,
     Settings,
@@ -17,7 +19,7 @@ enum ActiveTab {
 
 #[component]
 pub fn App() -> impl IntoView {
-    let (active_tab, set_active_tab) = create_signal(ActiveTab::Calculator);
+    let (active_tab, set_active_tab) = create_signal(ActiveTab::Weekly);
     let (state, set_state) = create_signal(load_state());
     let (is_admin, set_is_admin) = create_signal(is_admin_unlocked());
     let (admin_modal_open, set_admin_modal_open) = create_signal(false);
@@ -53,10 +55,10 @@ pub fn App() -> impl IntoView {
         <div class="app-shell">
             <header class="topbar">
                 <div class="brand">
-                    <img class="brand-logo" src="logo-clinic.svg" alt="โลโก้คลินิกวัคซีนผู้ใหญ่ รพ.ราชวิถี" />
+                    <img class="brand-logo" src="logo-clinic.png" alt="โลโก้ RJ.VaxClinic โรงพยาบาลราชวิถี" />
                     <div>
                         <h1 class="brand-title">"RJ.VaxClinic"</h1>
-                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v3.4.0 Rust"</p>
+                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v3.5.0 Rust"</p>
                     </div>
                 </div>
 
@@ -78,10 +80,16 @@ pub fn App() -> impl IntoView {
 
             <nav class="tabs">
                 <button
-                    class=move || if active_tab.get() == ActiveTab::Calculator { "tab-btn active" } else { "tab-btn" }
-                    on:click=move |_| set_active_tab.set(ActiveTab::Calculator)
+                    class=move || if active_tab.get() == ActiveTab::Weekly { "tab-btn active" } else { "tab-btn" }
+                    on:click=move |_| set_active_tab.set(ActiveTab::Weekly)
                 >
-                    "คำนวณวันนัด"
+                    "ตารางรายสัปดาห์"
+                </button>
+                <button
+                    class=move || if active_tab.get() == ActiveTab::ManualCalc { "tab-btn active" } else { "tab-btn" }
+                    on:click=move |_| set_active_tab.set(ActiveTab::ManualCalc)
+                >
+                    "คำนวณวันเอง"
                 </button>
                 <button
                     class=move || if active_tab.get() == ActiveTab::Eink { "tab-btn active" } else { "tab-btn" }
@@ -105,33 +113,44 @@ pub fn App() -> impl IntoView {
 
             <main>
                 {move || match active_tab.get() {
-                    ActiveTab::Calculator => view! {
+                    ActiveTab::Weekly => view! {
                         <CalculatorView state=state on_toast=show_toast/>
                     }.into_view(),
+                    ActiveTab::ManualCalc => view! {
+                        <div class="narrow-container">
+                            <ManualCalcView state=state />
+                        </div>
+                    }.into_view(),
                     ActiveTab::Eink => view! {
-                        <EinkView
-                            state=state
-                            is_admin=is_admin
-                            on_open_admin=Callback::new(move |_| set_admin_modal_open.set(true))
-                            on_toast=show_toast
-                        />
+                        <div class="narrow-container">
+                            <EinkView
+                                state=state
+                                is_admin=is_admin
+                                on_open_admin=Callback::new(move |_| set_admin_modal_open.set(true))
+                                on_toast=show_toast
+                            />
+                        </div>
                     }.into_view(),
                     ActiveTab::Holidays => view! {
-                        <HolidaysView
-                            state=state
-                            set_state=set_state
-                            is_admin=is_admin
-                            on_open_admin=Callback::new(move |_| set_admin_modal_open.set(true))
-                            on_toast=show_toast
-                        />
+                        <div class="narrow-container">
+                            <HolidaysView
+                                state=state
+                                set_state=set_state
+                                is_admin=is_admin
+                                on_open_admin=Callback::new(move |_| set_admin_modal_open.set(true))
+                                on_toast=show_toast
+                            />
+                        </div>
                     }.into_view(),
                     ActiveTab::Settings => view! {
-                        <SettingsView
-                            state=state
-                            set_state=set_state
-                            is_admin=is_admin
-                            on_toast=show_toast
-                        />
+                        <div class="narrow-container">
+                            <SettingsView
+                                state=state
+                                set_state=set_state
+                                is_admin=is_admin
+                                on_toast=show_toast
+                            />
+                        </div>
                     }.into_view(),
                 }}
             </main>

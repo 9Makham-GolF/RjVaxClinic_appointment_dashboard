@@ -141,12 +141,16 @@ fn days_in_month(year: i32, month: u32) -> u32 {
 }
 
 pub fn add_months_clamped(base: NaiveDate, months: u32) -> NaiveDate {
-    let total_months = (base.month() - 1) + months;
-    let target_year = base.year() + (total_months / 12) as i32;
-    let target_month = (total_months % 12) + 1;
+    shift_months_clamped(base, months as i32)
+}
+
+pub fn shift_months_clamped(base: NaiveDate, delta_months: i32) -> NaiveDate {
+    let total = base.year() * 12 + (base.month() as i32 - 1) + delta_months;
+    let target_year = total.div_euclid(12);
+    let target_month = (total.rem_euclid(12) + 1) as u32;
     let max_day = days_in_month(target_year, target_month);
     let target_day = base.day().min(max_day);
-    NaiveDate::from_ymd_opt(target_year, target_month, target_day).unwrap()
+    NaiveDate::from_ymd_opt(target_year, target_month, target_day).unwrap_or(base)
 }
 
 pub fn calculate_appointments(
@@ -262,5 +266,19 @@ mod tests {
         let items = calculate_appointments(start, &state, None);
         let ids: Vec<&str> = items.iter().map(|i| i.id.as_str()).collect();
         assert_eq!(ids, vec!["1m", "2m", "3m", "6m", "fu1", "fu2", "d7", "7m", "1y"]);
+    }
+
+    #[test]
+    fn shift_months_handles_forward_and_backward_clamping() {
+        let jan31 = NaiveDate::from_ymd_opt(2027, 1, 31).unwrap();
+        assert_eq!(
+            shift_months_clamped(jan31, 1),
+            NaiveDate::from_ymd_opt(2027, 2, 28).unwrap()
+        );
+        let mar31 = NaiveDate::from_ymd_opt(2027, 3, 31).unwrap();
+        assert_eq!(
+            shift_months_clamped(mar31, -1),
+            NaiveDate::from_ymd_opt(2027, 2, 28).unwrap()
+        );
     }
 }

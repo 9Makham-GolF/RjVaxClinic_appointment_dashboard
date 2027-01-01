@@ -10,8 +10,8 @@ pub use auth::{
     RateLimiter,
 };
 pub use balancer::{
-    calculate_appointments, AppointmentItem, BalanceMode, IntervalGroup, IntervalSpec,
-    INTERVAL_SPECS,
+    add_months_clamped, calculate_appointments, shift_months_clamped, AppointmentItem, BalanceMode,
+    IntervalGroup, IntervalSpec, INTERVAL_SPECS,
 };
 pub use holidays::{
     format_thai_date, format_thai_date_short, format_thai_weekday, get_holiday_name,
