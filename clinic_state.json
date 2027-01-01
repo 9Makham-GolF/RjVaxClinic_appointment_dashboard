@@ -1,6 +1,6 @@
 {
   "version": "3.5.0",
-  "updatedAt": "2027-01-01T18:11:43+07:00",
+  "updatedAt": "2027-01-01T18:13:09+07:00",
   "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี",
   "balanceMode": "max_2",
   "adhocOpenDates": [],
@@ -14,25 +14,7 @@
   "deletedHolidays": [],
   "holidayLogs": [
     {
-      "timestamp": "2027-01-01T18:11:43+07:00",
-      "actor": "admin",
-      "action": "REMOVE_ADHOC",
-      "detail": "ยกเลิกวันเปิดเฉพาะกิจ 2026-12-16"
-    },
-    {
-      "timestamp": "2027-01-01T18:11:11+07:00",
-      "actor": "admin",
-      "action": "ADD_ADHOC",
-      "detail": "เปิดให้บริการเฉพาะกิจ 2026-12-16"
-    },
-    {
-      "timestamp": "2027-01-01T18:10:52+07:00",
-      "actor": "admin",
-      "action": "ADD_HOLIDAY",
-      "detail": "เพิ่มวันหยุด 2026-12-16: พระราชพิธีถวายพระเพลิงพระบรมราชชนนีพันปีหลวง"
-    },
-    {
-      "timestamp": "2027-01-01T18:08:06+07:00",
+      "timestamp": "2027-01-01T18:13:09+07:00",
       "actor": "admin",
       "action": "ADD_PASSKEY",
       "detail": "ลงทะเบียน Passkey / Biometrics: อุปกรณ์ Admin (Passkey / Biometrics)"
@@ -81,9 +63,9 @@
     "totpSecretBase32": "COE4YKKMOKFQCXSBDKA4NYSRVMQCBUV3",
     "passkeys": [
       {
-        "id": "mBfljsT4qsq5zL_x2dJxog",
+        "id": "R5zZiwLwP6RcWtIwzMWnAQ",
         "label": "อุปกรณ์ Admin (Passkey / Biometrics)",
-        "createdAt": "2027-01-01T18:08:06+07:00"
+        "createdAt": "2027-01-01T18:13:09+07:00"
       }
     ]
   }
