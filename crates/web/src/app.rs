@@ -25,16 +25,27 @@ pub fn App() -> impl IntoView {
     let (admin_modal_open, set_admin_modal_open) = create_signal(false);
     let (toast_msg, set_toast_msg) = create_signal(Option::<String>::None);
 
-    create_effect(move |_| {
+    let sync_from_remote = move || {
         spawn_local(async move {
             if let Some(remote) = fetch_remote_state().await {
                 let local_updated = state.get_untracked().updated_at;
-                if remote.updated_at >= local_updated {
+                if remote.updated_at > local_updated || (local_updated.is_empty() && !remote.updated_at.is_empty()) {
                     save_state(&remote);
                     set_state.set(remote);
                 }
             }
         });
+    };
+
+    // Initial auto-sync on load + periodic 60s background auto-sync across all devices
+    create_effect(move |_| {
+        sync_from_remote();
+        set_interval(
+            move || {
+                sync_from_remote();
+            },
+            std::time::Duration::from_secs(60),
+        );
     });
 
     let show_toast = Callback::new(move |msg: String| {
@@ -58,7 +69,7 @@ pub fn App() -> impl IntoView {
                     <img class="brand-logo" src="logo-clinic.png" alt="โลโก้ RJ.VaxClinic โรงพยาบาลราชวิถี" />
                     <div>
                         <h1 class="brand-title">"RJ.VaxClinic"</h1>
-                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v3.5.0 Rust"</p>
+                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v3.6.0 Rust"</p>
                     </div>
                 </div>
 

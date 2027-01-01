@@ -1,6 +1,8 @@
 use crate::storage::{save_state, touch_admin_session};
+use crate::sync::auto_sync_if_configured;
+use chrono::NaiveDate;
 use leptos::*;
-use rjvax_core::{list_holidays_for_year, ClinicState};
+use rjvax_core::{format_thai_date, list_holidays_for_year, ClinicState};
 
 fn now_iso_bkk() -> String {
     let d = js_sys::Date::new_0();
@@ -31,15 +33,23 @@ pub fn HolidaysView(
 
     let holidays = move || list_holidays_for_year(selected_year.get(), &state.get());
 
+    let adhoc_sorted = move || {
+        let mut list = state.get().adhoc_open_dates;
+        list.sort();
+        list
+    };
+
     let add_holiday = move |_| {
         touch_admin_session();
         let d = new_hol_date.get();
         let n = new_hol_name.get();
         let mut res = Ok(());
+        let mut synced_state = None;
         set_state.update(|st| {
             res = st.add_holiday(&d, &n, now_iso_bkk());
             if res.is_ok() {
                 save_state(st);
+                synced_state = Some(st.clone());
             }
         });
         match res {
@@ -47,6 +57,9 @@ pub fn HolidaysView(
                 set_new_hol_date.set(String::new());
                 set_new_hol_name.set(String::new());
                 on_toast.call("เพิ่มวันหยุดเรียบร้อยแล้ว".to_string());
+                if let Some(st) = synced_state {
+                    auto_sync_if_configured(st, on_toast);
+                }
             }
             Err(e) => on_toast.call(e.to_string()),
         }
@@ -56,10 +69,12 @@ pub fn HolidaysView(
         touch_admin_session();
         let d = new_adhoc_date.get();
         let mut res: Result<bool, &'static str> = Ok(false);
+        let mut synced_state = None;
         set_state.update(|st| {
             res = st.toggle_adhoc_open(&d, now_iso_bkk());
             if res.is_ok() {
                 save_state(st);
+                synced_state = Some(st.clone());
             }
         });
         match res {
@@ -70,6 +85,9 @@ pub fn HolidaysView(
                 } else {
                     "ยกเลิกวันเปิดเฉพาะกิจแล้ว".to_string()
                 });
+                if let Some(st) = synced_state {
+                    auto_sync_if_configured(st, on_toast);
+                }
             }
             Err(e) => on_toast.call(e.to_string()),
         }
@@ -91,9 +109,9 @@ pub fn HolidaysView(
             </div>
 
             {move || is_admin.get().then(|| view! {
-                <div class="controls-row" style="margin-top: 12px;">
+                <div class="controls-row" style="margin-top: 12px; margin-bottom: 14px; padding: 12px; border-radius: 12px; background: var(--surface-subtle);">
                     <div class="field">
-                        <label>"เลือกวันที่เปิด/ปิดเฉพาะกิจ"</label>
+                        <label>"เลือกวันที่เปิดให้บริการเฉพาะกิจ"</label>
                         <input
                             type="date"
                             prop:value=new_adhoc_date
@@ -101,39 +119,75 @@ pub fn HolidaysView(
                         />
                     </div>
                     <button class="btn btn-primary" on:click=toggle_adhoc>
-                        "เพิ่ม / ยกเลิกวันเปิดเฉพาะกิจ"
+                        "+ เพิ่มวันเปิดเฉพาะกิจ"
                     </button>
                 </div>
             })}
 
-            <div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px;">
-                {move || {
-                    let list = state.get().adhoc_open_dates;
-                    if list.is_empty() {
-                        view! { <span class="muted">"ยังไม่มีวันเปิดให้บริการเฉพาะกิจ"</span> }.into_view()
-                    } else {
-                        list.into_iter().map(|d| {
-                            let d_del = d.clone();
-                            view! {
-                                <span class="badge badge-ok" style="gap: 6px;">
-                                    {d}
-                                    {is_admin.get().then(|| view! {
-                                        <button
-                                            style="border:none;background:transparent;color:inherit;cursor:pointer;font-weight:700;padding:0;"
-                                            on:click=move |_| {
-                                                touch_admin_session();
-                                                set_state.update(|st| {
-                                                    let _ = st.toggle_adhoc_open(&d_del, now_iso_bkk());
-                                                    save_state(st);
-                                                });
-                                            }
-                                        >"×"</button>
-                                    })}
-                                </span>
+            <div class="table-wrap" style="margin-top: 12px;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>"วันที่"</th>
+                            <th>"วันตามปฏิทินไทย"</th>
+                            <th>"สถานะ"</th>
+                            {move || is_admin.get().then(|| view! { <th style="text-align:right;">"จัดการ"</th> })}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {move || {
+                            let list = adhoc_sorted();
+                            if list.is_empty() {
+                                let cols = if is_admin.get() { 4 } else { 3 };
+                                view! {
+                                    <tr>
+                                        <td colspan=cols class="muted" style="text-align:center; padding: 14px;">
+                                            "ยังไม่มีวันเปิดให้บริการเฉพาะกิจ"
+                                        </td>
+                                    </tr>
+                                }.into_view()
+                            } else {
+                                list.into_iter().map(|d| {
+                                    let d_del = d.clone();
+                                    let thai_txt = NaiveDate::parse_from_str(&d, "%Y-%m-%d")
+                                        .map(format_thai_date)
+                                        .unwrap_or_else(|_| d.clone());
+                                    view! {
+                                        <tr>
+                                            <td class="date-main">{d.clone()}</td>
+                                            <td>{thai_txt}</td>
+                                            <td><span class="badge badge-ok">"เปิดให้บริการเฉพาะกิจ"</span></td>
+                                            {move || is_admin.get().then(|| {
+                                                let dd = d_del.clone();
+                                                view! {
+                                                    <td style="text-align:right;">
+                                                        <button
+                                                            class="btn btn-sm btn-danger"
+                                                            on:click=move |_| {
+                                                                touch_admin_session();
+                                                                let mut synced_state = None;
+                                                                set_state.update(|st| {
+                                                                    if st.toggle_adhoc_open(&dd, now_iso_bkk()).is_ok() {
+                                                                        save_state(st);
+                                                                        synced_state = Some(st.clone());
+                                                                    }
+                                                                });
+                                                                on_toast.call("ลบวันเปิดเฉพาะกิจแล้ว".to_string());
+                                                                if let Some(st) = synced_state {
+                                                                    auto_sync_if_configured(st, on_toast);
+                                                                }
+                                                            }
+                                                        >"ลบ"</button>
+                                                    </td>
+                                                }
+                                            })}
+                                        </tr>
+                                    }
+                                }).collect_view()
                             }
-                        }).collect_view()
-                    }
-                }}
+                        }}
+                    </tbody>
+                </table>
             </div>
         </div>
 
@@ -216,11 +270,17 @@ pub fn HolidaysView(
                                                         class="btn btn-sm btn-danger"
                                                         on:click=move |_| {
                                                             touch_admin_session();
+                                                            let mut synced_state = None;
                                                             set_state.update(|st| {
-                                                                let _ = st.delete_holiday(&dd, now_iso_bkk());
-                                                                save_state(st);
+                                                                if st.delete_holiday(&dd, now_iso_bkk()).is_ok() {
+                                                                    save_state(st);
+                                                                    synced_state = Some(st.clone());
+                                                                }
                                                             });
                                                             on_toast.call("ลบวันหยุดแล้ว".to_string());
+                                                            if let Some(st) = synced_state {
+                                                                auto_sync_if_configured(st, on_toast);
+                                                            }
                                                         }
                                                     >"ลบ"</button>
                                                 </td>

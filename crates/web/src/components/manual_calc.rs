@@ -43,11 +43,8 @@ pub fn ManualCalcView(state: ReadSignal<ClinicState>) -> impl IntoView {
     let (base_date, set_base_date) = create_signal(initial_date);
     let (amount_text, set_amount_text) = create_signal("1".to_string());
     let (unit, set_unit) = create_signal(CalcUnit::Months);
-    let (is_subtract, set_is_subtract) = create_signal(false);
-    let (auto_shift, set_auto_shift) = create_signal(true);
 
     let apply_preset = move |val: i32, u: CalcUnit| {
-        set_is_subtract.set(false);
         set_amount_text.set(val.to_string());
         set_unit.set(u);
     };
@@ -58,53 +55,43 @@ pub fn ManualCalcView(state: ReadSignal<ClinicState>) -> impl IntoView {
         set_base_date.set(resolved);
         set_amount_text.set("0".to_string());
         set_unit.set(CalcUnit::Days);
-        set_is_subtract.set(false);
-        set_auto_shift.set(true);
     };
 
     let calc_result = move || {
         let st = state.get();
         let start = base_date.get();
         let raw_num: i32 = amount_text.get().trim().parse::<i32>().unwrap_or(0).clamp(0, 3650);
-        let signed = if is_subtract.get() { -raw_num } else { raw_num };
         let u = unit.get();
 
         let raw_target = match u {
-            CalcUnit::Days => start + Duration::days(signed as i64),
-            CalcUnit::Weeks => start + Duration::days(signed as i64 * 7),
-            CalcUnit::Months => shift_months_clamped(start, signed),
-            CalcUnit::Years => shift_months_clamped(start, signed * 12),
+            CalcUnit::Days => start + Duration::days(raw_num as i64),
+            CalcUnit::Weeks => start + Duration::days(raw_num as i64 * 7),
+            CalcUnit::Months => shift_months_clamped(start, raw_num),
+            CalcUnit::Years => shift_months_clamped(start, raw_num * 12),
         };
 
+        // Always shift automatically off weekends & clinic holidays
         let mut final_target = raw_target;
         let mut shift_reason: Option<String> = None;
-
-        if auto_shift.get() {
-            let mut steps = 0;
-            loop {
-                let (closed, reason) = is_closed_day(final_target, &st);
-                if !closed || steps > 30 {
-                    break;
-                }
-                if shift_reason.is_none() {
-                    shift_reason = reason;
-                }
-                final_target += Duration::days(1);
-                steps += 1;
+        let mut steps = 0;
+        loop {
+            let (closed, reason) = is_closed_day(final_target, &st);
+            if !closed || steps > 30 {
+                break;
             }
+            if shift_reason.is_none() {
+                shift_reason = reason;
+            }
+            final_target += Duration::days(1);
+            steps += 1;
         }
 
         let shifted_days = (final_target - raw_target).num_days();
         let total_diff_days = (final_target - start).num_days();
-        let (final_closed, final_note) = is_closed_day(final_target, &st);
+        let (_, final_note) = is_closed_day(final_target, &st);
         let is_adhoc = final_note.as_deref() == Some("เปิดให้บริการเฉพาะกิจ");
 
-        let status_text = if final_closed {
-            format!(
-                "คลินิกปิดทำการ ({})",
-                final_note.unwrap_or_else(|| "วันหยุด".to_string())
-            )
-        } else if is_adhoc {
+        let status_text = if is_adhoc {
             "เปิดให้บริการเฉพาะกิจ".to_string()
         } else if shifted_days == 0 {
             "ตรงตามกำหนด (เปิดบริการ)".to_string()
@@ -114,11 +101,9 @@ pub fn ManualCalcView(state: ReadSignal<ClinicState>) -> impl IntoView {
             format!("เลื่อน +{} วัน", shifted_days)
         };
 
-        let expr_sign = if is_subtract.get() { "−" } else { "+" };
         let expr_text = format!(
-            "{} {} {} {}",
+            "{} + {} {}",
             format_thai_date(start),
-            expr_sign,
             raw_num,
             u.label()
         );
@@ -129,7 +114,6 @@ pub fn ManualCalcView(state: ReadSignal<ClinicState>) -> impl IntoView {
             final_target,
             shifted_days,
             total_diff_days,
-            final_closed,
             status_text,
         )
     };
@@ -144,26 +128,20 @@ pub fn ManualCalcView(state: ReadSignal<ClinicState>) -> impl IntoView {
             <div class="manual-calc-head">
                 <div>
                     <h2 class="card-title" style="margin-bottom: 2px;">"เครื่องคิดเลขคำนวณวันนัดด้วยตนเอง"</h2>
-                    <p class="muted" style="margin: 0;">"คำนวณบวกหรือลบ วัน / สัปดาห์ / เดือน / ปี พร้อมตรวจสอบวันหยุดคลินิกอัตโนมัติ"</p>
+                    <p class="muted" style="margin: 0;">"คำนวณบวก วัน / สัปดาห์ / เดือน / ปี พร้อมเลื่อนวันหยุดคลินิกอัตโนมัติ"</p>
                 </div>
                 <button class="btn btn-sm" on:click=clear_calc>"ล้างค่า (C)"</button>
             </div>
 
             // Calculator Display Screen
             {move || {
-                let (expr_text, raw_target, final_target, shifted_days, total_diff_days, final_closed, status_text) = calc_result();
-                let badge_cls = if final_closed {
-                    "badge badge-closed-calc"
-                } else if shifted_days > 0 {
+                let (expr_text, raw_target, final_target, shifted_days, total_diff_days, status_text) = calc_result();
+                let badge_cls = if shifted_days > 0 {
                     "badge badge-shift"
                 } else {
                     "badge badge-ok"
                 };
-                let diff_label = if total_diff_days >= 0 {
-                    format!("ห่างจากวันตั้งต้น +{} วัน", total_diff_days)
-                } else {
-                    format!("ย้อนหลังจากวันตั้งต้น {} วัน", total_diff_days)
-                };
+                let diff_label = format!("ห่างจากวันตั้งต้น +{} วัน", total_diff_days);
                 view! {
                     <div class="calc-screen">
                         <div class="calc-expr">{expr_text}</div>
@@ -220,25 +198,10 @@ pub fn ManualCalcView(state: ReadSignal<ClinicState>) -> impl IntoView {
                 </div>
             </div>
 
-            // Manual Amount + Unit Row
+            // Manual Amount + Unit Row (always forward + auto-shift clinic holidays)
             <div class="calc-section">
                 <label class="calc-label" for="manual-amount">"ระบุจำนวนและหน่วยเวลา"</label>
                 <div class="calc-input-row">
-                    <div class="calc-sign-toggle">
-                        <button
-                            class=move || if !is_subtract.get() { "calc-pill active" } else { "calc-pill" }
-                            on:click=move |_| set_is_subtract.set(false)
-                        >
-                            "บวก (+)"
-                        </button>
-                        <button
-                            class=move || if is_subtract.get() { "calc-pill active" } else { "calc-pill" }
-                            on:click=move |_| set_is_subtract.set(true)
-                        >
-                            "ลบ (−)"
-                        </button>
-                    </div>
-
                     <input
                         id="manual-amount"
                         type="number"
@@ -271,7 +234,7 @@ pub fn ManualCalcView(state: ReadSignal<ClinicState>) -> impl IntoView {
             </div>
 
             // Quick Calculator Keypad
-            <div class="calc-section">
+            <div class="calc-section" style="margin-bottom: 0;">
                 <span class="calc-label">"ปุ่มกดลัด (กดเพื่อคำนวณทันที)"</span>
                 <div class="calc-keypad">
                     <button class="calc-key" on:click=move |_| apply_preset(3, CalcUnit::Days)>"+3 วัน"</button>
@@ -288,15 +251,6 @@ pub fn ManualCalcView(state: ReadSignal<ClinicState>) -> impl IntoView {
                     <button class="calc-key calc-key-month" on:click=move |_| apply_preset(1, CalcUnit::Years)>"+1 ปี"</button>
                 </div>
             </div>
-
-            <label class="calc-checkbox-row">
-                <input
-                    type="checkbox"
-                    prop:checked=auto_shift
-                    on:change=move |ev| set_auto_shift.set(event_target_checked(&ev))
-                />
-                <span>"เลื่อนวันหยุดราชการและเสาร์–อาทิตย์อัตโนมัติ (ตามปฏิทินคลินิก)"</span>
-            </label>
         </div>
 
         // Compact 9-Interval Summary for the chosen Base Date

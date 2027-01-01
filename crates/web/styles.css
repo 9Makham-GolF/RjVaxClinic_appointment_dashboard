@@ -1,4 +1,4 @@
-/* RJ.VaxClinic v3.5.0 — Calm Medical UI (Light-Only, Desktop 5x1, Mobile 1x1, A4 Portrait 2x3 Print, Manual Calculator) */
+/* RJ.VaxClinic v3.6.0 — Calm Medical UI (Desktop 5x1, Mobile 1x1 + Day/Week Nav, Alert Red Banner, A4 Print Top Whitespace) */
 :root {
   --bg: #F8FAFC;
   --surface: #FFFFFF;
@@ -117,14 +117,16 @@ html, body {
 
 .card-title { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
 
+/* Alert Red Notice Banner for Closed Clinic / Auto-Next-Week */
 .notice-banner {
-  background: var(--info-bg);
-  color: var(--info);
-  border: 1px solid #BAE6FD;
+  background: #FEF2F2;
+  color: #B91C1C;
+  border: 1.5px solid #FCA5A5;
+  border-left: 5px solid #DC2626;
   border-radius: 12px;
-  padding: 9px 14px;
-  font-size: 14px;
-  font-weight: 600;
+  padding: 10px 14px;
+  font-size: 15px;
+  font-weight: 700;
   margin-bottom: 12px;
 }
 
@@ -138,30 +140,13 @@ html, body {
 }
 
 .weekly-heading {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 18px;
   font-weight: 700;
   color: var(--text);
 }
 
-.legend-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.legend-chip {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-}
-.legend-month { background: #FFFFFF; color: var(--text); }
-.legend-followup { background: var(--followup-bg); color: var(--followup-text); border-color: #BAE6FD; }
-.legend-extra { background: var(--extra-bg); color: var(--text-muted); }
-
-/* Desktop: 5x1 Weekly Grid (Mon-Fri, NO Note Card) */
+/* Desktop: 5x1 Weekly Grid (Mon-Fri) */
 .weekly-grid-5x1 {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -169,11 +154,19 @@ html, body {
   margin-bottom: 16px;
 }
 
-.note-card {
-  display: none;
+.day-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
 }
 
-.day-card-mobile-only {
+/* Strictly hide Note card and mobile-only fallback card on screen (placed AFTER .day-card!) */
+.day-card.note-card,
+.day-card.day-card-mobile-only {
   display: none;
 }
 
@@ -185,22 +178,22 @@ html, body {
   display: block;
 }
 
-/* Mobile & Narrow Screens: 1x1 Single-Day Card + Prev/Today/Next Day Bar */
+/* Mobile & Narrow Screens: Strictly 1x1 Single-Day Card + Day & Week Nav Bars */
 @media (max-width: 900px) {
   .weekly-grid-5x1 {
     grid-template-columns: 1fr;
     gap: 12px;
   }
 
-  .day-card-week {
+  .day-card.day-card-week {
     display: none;
   }
 
-  .day-card-week.day-card-mobile-selected {
+  .day-card.day-card-week.day-card-mobile-selected {
     display: flex;
   }
 
-  .day-card-mobile-only {
+  .day-card.day-card-mobile-only {
     display: flex;
   }
 
@@ -211,16 +204,6 @@ html, body {
   .mobile-day-nav {
     display: block;
   }
-}
-
-.day-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
-  box-shadow: var(--shadow);
-  display: flex;
-  flex-direction: column;
 }
 
 .day-card-today {
@@ -328,7 +311,6 @@ html, body {
   border-radius: 8px;
 }
 
-/* Monthly rows (1m, 2m, 3m, 6m) */
 .vax-row-month {
   background: #FFFFFF;
   border-bottom: 1px solid #F1F5F9;
@@ -341,7 +323,6 @@ html, body {
   white-space: nowrap;
 }
 
-/* Follow-up rows (ติดตามครั้ง 1, ติดตามครั้ง 2) */
 .vax-row-followup {
   background: var(--followup-bg);
   border-left: 4px solid var(--followup-border);
@@ -359,7 +340,6 @@ html, body {
   color: #0C4A6E;
 }
 
-/* Extra / less frequent rows (7 วัน, 7 เดือน, 1 ปี) */
 .vax-row-extra {
   background: var(--extra-bg);
   border-left: 3px solid #CBD5E1;
@@ -401,7 +381,7 @@ html, body {
 
 /* Week & Mobile Day Footer Controls */
 .week-footer-controls {
-  padding: 12px 16px;
+  padding: 12px 14px;
 }
 
 .week-nav-bar {
@@ -422,12 +402,12 @@ html, body {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .mobile-day-btns .btn {
-  padding: 10px 6px;
-  font-size: 14px;
+  padding: 9px 4px;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -436,6 +416,7 @@ html, body {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  margin-top: 2px;
 }
 
 /* =========================================================================
@@ -489,11 +470,6 @@ html, body {
   border-radius: 999px;
 }
 
-.badge-closed-calc {
-  background: var(--danger-bg);
-  color: var(--danger);
-}
-
 .calc-section {
   margin-bottom: 14px;
 }
@@ -520,7 +496,6 @@ html, body {
   gap: 10px;
 }
 
-.calc-sign-toggle,
 .calc-unit-group {
   display: inline-flex;
   background: var(--surface-subtle);
@@ -605,16 +580,6 @@ html, body {
 
 .calc-key-month:hover {
   background: #FCE7F3;
-}
-
-.calc-checkbox-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-  cursor: pointer;
 }
 
 .manual-ref-right {
@@ -810,7 +775,7 @@ tbody tr:last-child td { border-bottom: none; }
 .note-body { flex: 1; padding: 10px 12px; display: flex; flex-direction: column; }
 
 /* =========================================================================
-   A4 Portrait Print Layout — Exact v2 Style: 2 Columns x 3 Rows (Mon-Fri + Note)
+   A4 Portrait Print Layout — 2x3 Grid anchored to bottom so extra space sits at TOP
    ========================================================================= */
 @page {
   size: A4 portrait;
@@ -832,7 +797,7 @@ tbody tr:last-child td { border-bottom: none; }
   .notice-banner,
   .toast,
   .modal-backdrop,
-  .day-card-mobile-only,
+  .day-card.day-card-mobile-only,
   .desktop-week-nav,
   .mobile-day-nav {
     display: none !important;
@@ -840,6 +805,10 @@ tbody tr:last-child td { border-bottom: none; }
 
   .app-shell {
     max-width: 100% !important;
+    min-height: 278mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-end !important;
     padding: 0 !important;
     margin: 0 !important;
   }
@@ -879,8 +848,8 @@ tbody tr:last-child td { border-bottom: none; }
     margin-bottom: 0 !important;
   }
 
-  .day-card-week,
-  .note-card {
+  .day-card.day-card-week,
+  .day-card.note-card {
     display: flex !important;
   }
 

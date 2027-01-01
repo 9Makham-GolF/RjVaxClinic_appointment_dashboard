@@ -169,25 +169,18 @@ pub fn CalculatorView(
 
     view! {
         {move || auto_notice.get().map(|msg| view! {
-            <div class="notice-banner">{msg}</div>
+            <div class="notice-banner notice-banner-alert">{msg}</div>
         })}
 
-        // Compact Top Strip: Week Title + Print A4 Button
+        // Compact Top Strip: Week Title + Print A4 Button (legend chips removed)
         <div class="weekly-header-bar no-print">
-            <div>
-                <h2 class="weekly-heading">
-                    {move || format!(
-                        "ตารางวันนัดหมายประจำสัปดาห์ {} – {}",
-                        format_thai_date(week_monday()),
-                        format_thai_date(week_friday())
-                    )}
-                </h2>
-                <div class="legend-row">
-                    <span class="legend-chip legend-month">"กลุ่มนัดรายเดือน (1, 2, 3, 6 เดือน)"</span>
-                    <span class="legend-chip legend-followup">"กลุ่มติดตามอาการ (ติดตามครั้ง 1–2)"</span>
-                    <span class="legend-chip legend-extra">"เพิ่มเติม (7 วัน, 7 เดือน, 1 ปี)"</span>
-                </div>
-            </div>
+            <h2 class="weekly-heading">
+                {move || format!(
+                    "ตารางวันนัดหมายประจำสัปดาห์ {} – {}",
+                    format_thai_date(week_monday()),
+                    format_thai_date(week_friday())
+                )}
+            </h2>
             <button class="btn btn-primary" on:click=move |_| trigger_print()>
                 "พิมพ์กระดาษ A4 (จ.–ศ.)"
             </button>
@@ -208,7 +201,7 @@ pub fn CalculatorView(
             </div>
         </div>
 
-        // Desktop: 5x1 (Mon-Fri, no Note) | Mobile: 1x1 (Active Day only) | A4 Print: 2x3 (Mon-Fri + Note)
+        // Desktop: 5x1 (Mon-Fri, NO Note) | Mobile: 1x1 (Single Day only) | A4 Print: 2x3 (Mon-Fri + Note)
         <div class="weekly-grid-5x1">
             {move || {
                 let sel = selected_date.get();
@@ -235,7 +228,7 @@ pub fn CalculatorView(
                 views.collect_view()
             }}
 
-            // 6th Card (Print-Only Bottom-Right): A4 Note Box with handwriting lines
+            // 6th Card (Strictly Print-Only Bottom-Right for A4 2x3; hidden on desktop & mobile)
             <section class="day-card note-card">
                 <header class="day-card-header note-card-header">
                     <span class="day-card-title">"บันทึกเพิ่มเติม (Note)"</span>
@@ -280,12 +273,17 @@ pub fn CalculatorView(
             </div>
         </div>
 
-        // Mobile Day Selector Bar (below 1x1 card: วันก่อนหน้า | วันปัจจุบัน | วันถัดไป)
+        // Mobile Day + Week Selector Bar (below 1x1 card)
         <div class="card week-footer-controls mobile-day-nav no-print">
             <div class="mobile-day-btns">
                 <button class="btn" on:click=move |_| shift_day(-1)>"◀ วันก่อนหน้า"</button>
                 <button class="btn btn-soft" on:click=reset_current>"วันปัจจุบัน"</button>
                 <button class="btn" on:click=move |_| shift_day(1)>"วันถัดไป ▶"</button>
+            </div>
+            <div class="mobile-day-btns">
+                <button class="btn" on:click=move |_| shift_week(-1)>"◀ สัปดาห์ก่อนหน้า"</button>
+                <button class="btn btn-soft" on:click=reset_current>"สัปดาห์ปัจจุบัน"</button>
+                <button class="btn" on:click=move |_| shift_week(1)>"สัปดาห์ถัดไป ▶"</button>
             </div>
             <div class="mobile-day-jump">
                 <label for="jump-date-mobile" class="muted">"เลือกวันที่:"</label>

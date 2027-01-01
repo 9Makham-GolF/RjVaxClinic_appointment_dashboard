@@ -1,9 +1,24 @@
 use crate::storage::{
     copy_text, load_gh_token, save_gh_token, save_state, touch_admin_session,
 };
-use crate::sync::{push_state_to_github, DEFAULT_GH_OWNER, DEFAULT_GH_REPO};
+use crate::sync::{
+    auto_sync_if_configured, push_state_to_github, DEFAULT_GH_OWNER, DEFAULT_GH_REPO,
+};
 use leptos::*;
 use rjvax_core::{hash_password, validate_password_strength, ClinicState};
+
+fn now_iso_bkk() -> String {
+    let d = js_sys::Date::new_0();
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}+07:00",
+        d.get_full_year(),
+        d.get_month() + 1,
+        d.get_date(),
+        d.get_hours(),
+        d.get_minutes(),
+        d.get_seconds()
+    )
+}
 
 #[component]
 pub fn SettingsView(
@@ -31,7 +46,7 @@ pub fn SettingsView(
         set_syncing.set(true);
         spawn_local(async move {
             match push_state_to_github(&token, DEFAULT_GH_OWNER, DEFAULT_GH_REPO, &st).await {
-                Ok(()) => on_toast.call("ซิงค์ขึ้น GitHub สำเร็จแล้ว (กำลังรีบิลด์หน้าเว็บและ E-Ink)".to_string()),
+                Ok(()) => on_toast.call("เปิด Auto-Sync และซิงค์ขึ้น GitHub สำเร็จแล้ว".to_string()),
                 Err(e) => on_toast.call(e),
             }
             set_syncing.set(false);
@@ -45,12 +60,18 @@ pub fn SettingsView(
             on_toast.call(msg.to_string());
             return;
         }
+        let mut synced_state = None;
         set_state.update(|st| {
             st.admin_auth.password_hash = hash_password(&pw, &st.admin_auth.username);
+            st.updated_at = now_iso_bkk();
             save_state(st);
+            synced_state = Some(st.clone());
         });
         set_new_pw.set(String::new());
-        on_toast.call("เปลี่ยนรหัสผ่าน Admin แล้ว (อย่าลืมกดซิงค์ขึ้น GitHub)".to_string());
+        on_toast.call("เปลี่ยนรหัสผ่าน Admin แล้ว".to_string());
+        if let Some(st) = synced_state {
+            auto_sync_if_configured(st, on_toast);
+        }
     };
 
     view! {
@@ -65,11 +86,17 @@ pub fn SettingsView(
                         on:change=move |ev| {
                             touch_admin_session();
                             let val = event_target_value(&ev);
+                            let mut synced_state = None;
                             set_state.update(|st| {
                                 st.balance_mode = val;
+                                st.updated_at = now_iso_bkk();
                                 save_state(st);
+                                synced_state = Some(st.clone());
                             });
                             on_toast.call("บันทึกโหมดเกลี่ยเริ่มต้นแล้ว".to_string());
+                            if let Some(st) = synced_state {
+                                auto_sync_if_configured(st, on_toast);
+                            }
                         }
                     >
                         <option value="max_2">"เกลี่ยสมดุล (ไม่เกิน 2 วันซ้ำ)"</option>
@@ -81,25 +108,29 @@ pub fn SettingsView(
             </div>
             {move || (!is_admin.get()).then(|| view! {
                 <p class="muted" style="margin-top: 10px;">
-                    "ปลดล็อกสิทธิ์ผู้ดูแลระบบเพื่อเปลี่ยนค่าเริ่มต้น ซิงค์ขึ้น GitHub หรือตั้งค่าความปลอดภัย"
+                    "ปลดล็อกสิทธิ์ผู้ดูแลระบบเพื่อเปลี่ยนค่าเริ่มต้น เปิด Auto-Sync ข้ามอุปกรณ์ หรือตั้งค่าความปลอดภัย"
                 </p>
             })}
         </div>
 
         {move || is_admin.get().then(|| view! {
             <div class="card">
-                <h2 class="card-title">"ซิงค์ข้ามอุปกรณ์ผ่าน GitHub (Admin)"</h2>
+                <h2 class="card-title">"Auto-Sync ข้ามอุปกรณ์ทั้งหมดอัตโนมัติ (Admin)"</h2>
                 <p class="muted" style="margin-top: 0;">
-                    "Token จะถูกเก็บเฉพาะใน sessionStorage (หายทันทีเมื่อปิดแท็บเบราว์เซอร์) แนะนำให้ใช้ Fine-Grained PAT ที่มีสิทธิ์เฉพาะ repo นี้เท่านั้น"
+                    "ทุกอุปกรณ์ (คอมพิวเตอร์และมือถือ) จะดึงข้อมูลล่าสุดอัตโนมัติทุก 60 วินาทีโดยไม่ต้องกดรีเฟรช เมื่อกรอก GitHub Fine-Grained PAT ด้านล่างไว้ในเซสชันนี้ ทุกการเพิ่ม/ลบวันหยุดหรือเปลี่ยนโหมดจะถูกซิงค์ขึ้น GitHub และอัปเดตทุกเครื่องโดยอัตโนมัติ"
                 </p>
                 <div class="controls-row">
                     <div class="field" style="flex: 1;">
-                        <label>"GitHub Fine-Grained Personal Access Token"</label>
+                        <label>"GitHub Fine-Grained Personal Access Token (เก็บเฉพาะใน sessionStorage)"</label>
                         <input
                             type="password"
                             placeholder="github_pat_..."
                             prop:value=gh_token
-                            on:input=move |ev| set_gh_token.set(event_target_value(&ev))
+                            on:input=move |ev| {
+                                let v = event_target_value(&ev);
+                                set_gh_token.set(v.clone());
+                                save_gh_token(&v);
+                            }
                         />
                     </div>
                     <button
@@ -107,7 +138,7 @@ pub fn SettingsView(
                         disabled=move || syncing.get()
                         on:click=push_github
                     >
-                        {move || if syncing.get() { "กำลังซิงค์..." } else { "บันทึกและซิงค์ขึ้น GitHub" }}
+                        {move || if syncing.get() { "กำลังซิงค์..." } else { "เชื่อมต่อ & ซิงค์ทันที" }}
                     </button>
                 </div>
             </div>
@@ -130,16 +161,22 @@ pub fn SettingsView(
                         on:click=move |_| {
                             touch_admin_session();
                             let mut enabled = false;
+                            let mut synced_state = None;
                             set_state.update(|st| {
                                 st.admin_auth.totp_enabled = !st.admin_auth.totp_enabled;
                                 enabled = st.admin_auth.totp_enabled;
+                                st.updated_at = now_iso_bkk();
                                 save_state(st);
+                                synced_state = Some(st.clone());
                             });
                             on_toast.call(if enabled {
                                 "เปิดใช้งาน 2FA (Google Authenticator) แล้ว".to_string()
                             } else {
                                 "ปิดใช้งาน 2FA แล้ว".to_string()
                             });
+                            if let Some(st) = synced_state {
+                                auto_sync_if_configured(st, on_toast);
+                            }
                         }
                     >
                         {move || if state.get().admin_auth.totp_enabled { "2FA: เปิดใช้งานอยู่" } else { "2FA: ปิดอยู่ (คลิกเพื่อเปิด)" }}

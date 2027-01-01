@@ -1,4 +1,6 @@
+use crate::storage::load_gh_token;
 use data_encoding::BASE64;
+use leptos::{spawn_local, Callable, Callback};
 use rjvax_core::ClinicState;
 use serde::Deserialize;
 use wasm_bindgen::JsCast;
@@ -13,11 +15,9 @@ struct GhFileMeta {
     sha: String,
 }
 
-pub async fn fetch_remote_state() -> Option<ClinicState> {
+async fn fetch_json_url(url: &str) -> Option<ClinicState> {
     let win = web_sys::window()?;
-    let cache_bust = js_sys::Date::now() as u64;
-    let url = format!("./clinic_state.json?t={cache_bust}");
-    let resp_val = JsFuture::from(win.fetch_with_str(&url)).await.ok()?;
+    let resp_val = JsFuture::from(win.fetch_with_str(url)).await.ok()?;
     let resp: Response = resp_val.dyn_into().ok()?;
     if !resp.ok() {
         return None;
@@ -25,6 +25,34 @@ pub async fn fetch_remote_state() -> Option<ClinicState> {
     let text_val = JsFuture::from(resp.text().ok()?).await.ok()?;
     let raw = text_val.as_string()?;
     ClinicState::from_json(&raw).ok()
+}
+
+/// Fetches latest clinic_state.json automatically across all devices.
+/// Tries GitHub Raw first (updates within seconds after Admin edit), then falls back to local Pages file.
+pub async fn fetch_remote_state() -> Option<ClinicState> {
+    let cache_bust = js_sys::Date::now() as u64;
+    let raw_url = format!(
+        "https://raw.githubusercontent.com/{DEFAULT_GH_OWNER}/{DEFAULT_GH_REPO}/main/clinic_state.json?t={cache_bust}"
+    );
+    if let Some(st) = fetch_json_url(&raw_url).await {
+        return Some(st);
+    }
+    let local_url = format!("./clinic_state.json?t={cache_bust}");
+    fetch_json_url(&local_url).await
+}
+
+/// Automatically pushes updated clinic_state.json to GitHub whenever Admin has a PAT in session.
+pub fn auto_sync_if_configured(state: ClinicState, on_toast: Callback<String>) {
+    let token = load_gh_token();
+    if token.trim().is_empty() {
+        return;
+    }
+    spawn_local(async move {
+        match push_state_to_github(&token, DEFAULT_GH_OWNER, DEFAULT_GH_REPO, &state).await {
+            Ok(()) => on_toast.call("ซิงค์ข้อมูลข้ามอุปกรณ์อัตโนมัติแล้ว".to_string()),
+            Err(e) => on_toast.call(format!("Auto-Sync ไม่สำเร็จ: {e}")),
+        }
+    });
 }
 
 pub async fn push_state_to_github(
@@ -73,7 +101,7 @@ pub async fn push_state_to_github(
     let pretty_json = state.to_json_pretty().map_err(|_| "แปลง JSON ไม่สำเร็จ")?;
     let content_b64 = BASE64.encode(pretty_json.as_bytes());
     let body = serde_json::json!({
-        "message": format!("chore(admin): update clinic_state.json ({})", state.updated_at),
+        "message": format!("chore(admin): auto-sync clinic_state.json ({})", state.updated_at),
         "content": content_b64,
         "sha": meta.sha,
         "branch": "main"
