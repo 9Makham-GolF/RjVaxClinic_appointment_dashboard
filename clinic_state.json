@@ -1,6 +1,6 @@
 {
   "version": "3.7.2",
-  "updatedAt": "2027-01-01T19:02:39+07:00",
+  "updatedAt": "2027-01-02T02:09:04+07:00",
   "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี",
   "balanceMode": "max_2",
   "adhocOpenDates": [],
@@ -15,6 +15,54 @@
   "modifiedHolidays": [],
   "deletedHolidays": [],
   "holidayLogs": [
+    {
+      "timestamp": "2027-01-02T02:09:04+07:00",
+      "actor": "admin",
+      "action": "LOGIN_PASSKEY",
+      "detail": "เข้าสู่ระบบ Admin ด้วย Passkey: Admin_GolF-P9Pro"
+    },
+    {
+      "timestamp": "2027-01-02T02:08:27+07:00",
+      "actor": "admin",
+      "action": "LOGIN_PASSKEY",
+      "detail": "เข้าสู่ระบบ Admin ด้วย Passkey: Admin_GolF-P9Pro"
+    },
+    {
+      "timestamp": "2027-01-02T02:06:28+07:00",
+      "actor": "admin",
+      "action": "LOGIN_PASSKEY",
+      "detail": "เข้าสู่ระบบ Admin ด้วย Passkey: Admin_GolF-P9Pro"
+    },
+    {
+      "timestamp": "2027-01-02T02:05:05+07:00",
+      "actor": "admin",
+      "action": "LOGIN_PASSKEY",
+      "detail": "เข้าสู่ระบบ Admin ด้วย Passkey: Admin_GolF-P9Pro"
+    },
+    {
+      "timestamp": "2027-01-02T02:04:03+07:00",
+      "actor": "admin",
+      "action": "ADD_PASSKEY",
+      "detail": "ลงทะเบียนอุปกรณ์ Admin (Passkey): Admin_GolF-P9Pro"
+    },
+    {
+      "timestamp": "2027-01-02T02:03:31+07:00",
+      "actor": "admin",
+      "action": "REMOVE_PASSKEY",
+      "detail": "ถอนสิทธิ์อุปกรณ์ Admin (Passkey): อุปกรณ์ Admin (Passkey / Biometrics)"
+    },
+    {
+      "timestamp": "2027-01-02T02:03:08+07:00",
+      "actor": "admin",
+      "action": "LOGIN_PASSKEY",
+      "detail": "เข้าสู่ระบบ Admin ด้วย Passkey: อุปกรณ์ Admin (Passkey / Biometrics)"
+    },
+    {
+      "timestamp": "2027-01-02T02:01:32+07:00",
+      "actor": "admin",
+      "action": "LOGIN_PASSKEY",
+      "detail": "เข้าสู่ระบบ Admin ด้วย Passkey: อุปกรณ์ Admin (Passkey / Biometrics)"
+    },
     {
       "timestamp": "2027-01-01T19:02:39+07:00",
       "actor": "admin",
@@ -47,9 +95,14 @@
     "totpSecretBase32": "GIQD37OZ3GFKMDV5IBL6GMW5DAITZ6IK",
     "passkeys": [
       {
-        "id": "eS7DAKNEyDnVsuH5syBwsg",
-        "label": "อุปกรณ์ Admin (Passkey / Biometrics)",
-        "createdAt": "2027-01-01T18:58:26+07:00"
+        "id": "740qujPegTreGa-N0zdpTg",
+        "label": "Admin_GolF-P9Pro",
+        "createdAt": "2027-01-02T02:04:03+07:00",
+        "publicKeySpki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEnydbcYsdeyT2tNbn2PU76O0k7wm4vHzqNy3uVJ3srTkt3sdClXS1AgtQTwf5LyGbKc_ixdMdJAlJH6zLtLvZVA",
+        "alg": -7,
+        "enabled": true,
+        "deviceInfo": "Android • Chrome",
+        "lastUsedAt": "2027-01-02T02:09:04+07:00"
       }
     ]
   }
