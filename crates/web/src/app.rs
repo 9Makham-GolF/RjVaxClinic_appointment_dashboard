@@ -84,8 +84,8 @@ pub fn App() -> impl IntoView {
                 <div class="brand">
                     <img class="brand-logo" src="logo-clinic.png" alt="โลโก้ RJ.VaxClinic โรงพยาบาลราชวิถี" />
                     <div>
-                        <h1 class="brand-title">"RJ.VaxClinic — ระบบคำนวณและเกลี่ยวันนัดหมายอัตโนมัติ"</h1>
-                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v4.2.0 (Rust)"</p>
+                        <h1 class="brand-title">"RJ.VaxClinic - ระบบคำนวณและเกลี่ยวันนัดหมายอัตโนมัติ"</h1>
+                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v4.3.0 (Rust)"</p>
                     </div>
                 </div>
 

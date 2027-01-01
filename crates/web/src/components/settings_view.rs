@@ -432,10 +432,10 @@ pub fn SettingsView(
                                                     <div>{"เพิ่มเมื่อ: "}{a.created_at}</div>
                                                     <div class="muted">{"ล่าสุด: "}{last_login}</div>
                                                 </td>
-                                                <td style="text-align:right; white-space: nowrap;">
+                                                <td class="action-cell">
+                                                    <div class="action-btn-group">
                                                     <button
                                                         class="btn btn-sm"
-                                                        style="margin-right: 6px;"
                                                         on:click=move |_| {
                                                             let uname = u_toggle.clone();
                                                             if !enabled {
@@ -506,6 +506,7 @@ pub fn SettingsView(
                                                             });
                                                         }
                                                     >"ลบ"</button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         }
@@ -631,10 +632,10 @@ pub fn SettingsView(
                                                     <div>{"ลงทะเบียน: "}{pk.created_at}</div>
                                                     <div class="muted">{"ล่าสุด: "}{last_used}</div>
                                                 </td>
-                                                <td style="text-align:right; white-space: nowrap;">
+                                                <td class="action-cell">
+                                                    <div class="action-btn-group">
                                                     <button
                                                         class="btn btn-sm"
-                                                        style="margin-right: 6px;"
                                                         on:click=move |_| {
                                                             let pid = pk_id_toggle.clone();
                                                             if !enabled {
@@ -706,6 +707,7 @@ pub fn SettingsView(
                                                             });
                                                         }
                                                     >"ถอนสิทธิ์"</button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         }

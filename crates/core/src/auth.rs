@@ -7,8 +7,28 @@ use sha2::{Digest, Sha256};
 type HmacSha1 = Hmac<Sha1>;
 
 pub const PASSWORD_SALT: &str = "rjvax_clinic_sec_v2026";
+const HASH_V2_PREFIX: &str = "v2$";
+const HASH_V2_ROUNDS: u32 = 60_000;
 
-pub fn hash_password(password: &str, username: &str) -> String {
+/// Constant-time byte slice equality to prevent timing side-channel leaks.
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff: u8 = 0;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+/// Legacy single-pass salted SHA-256 (retained solely for backward-compatible verification
+/// of existing hashes stored in live `clinic_state.json`).
+fn hash_password_v1(password: &str, username: &str) -> String {
     let mut hasher = Sha256::new();
     let payload = format!(
         "{}:{}:{}",
@@ -17,25 +37,45 @@ pub fn hash_password(password: &str, username: &str) -> String {
         username.trim().to_lowercase()
     );
     hasher.update(payload.as_bytes());
-    let digest = hasher.finalize();
-    digest.iter().map(|b| format!("{:02x}", b)).collect()
+    hex_encode(&hasher.finalize())
 }
 
+/// Hardened key-stretched salted SHA-256 (`v2$`, 60,000 rounds) for all new passwords
+/// and password changes — pure Rust, zero external crypto dependencies.
+pub fn hash_password(password: &str, username: &str) -> String {
+    let normalized_user = username.trim().to_lowercase();
+    let initial = format!("{}:{}:{}", password, PASSWORD_SALT, normalized_user);
+    let mut digest = Sha256::digest(initial.as_bytes());
+    let domain = normalized_user.as_bytes();
+    for round in 1..HASH_V2_ROUNDS {
+        let mut h = Sha256::new();
+        h.update(digest);
+        h.update(domain);
+        h.update(round.to_be_bytes());
+        digest = h.finalize();
+    }
+    format!("{}{}", HASH_V2_PREFIX, hex_encode(&digest))
+}
+
+/// Verifies either a hardened `v2$` hash or a legacy `v1` 64-hex hash in constant time.
 pub fn verify_password(password: &str, username: &str, expected_hash: &str) -> bool {
-    let computed = hash_password(password, username);
-    if computed.len() != expected_hash.len() {
+    if password.len() > 128 {
         return false;
     }
-    let mut diff: u8 = 0;
-    for (a, b) in computed.bytes().zip(expected_hash.bytes()) {
-        diff |= a ^ b;
-    }
-    diff == 0
+    let computed = if expected_hash.starts_with(HASH_V2_PREFIX) {
+        hash_password(password, username)
+    } else {
+        hash_password_v1(password, username)
+    };
+    constant_time_eq(computed.as_bytes(), expected_hash.as_bytes())
 }
 
 pub fn validate_password_strength(pw: &str) -> Result<(), &'static str> {
     if pw.len() < 10 {
         return Err("รหัสผ่านต้องมีอย่างน้อย 10 ตัวอักษร");
+    }
+    if pw.len() > 128 {
+        return Err("รหัสผ่านต้องไม่เกิน 128 ตัวอักษร");
     }
     if !pw.chars().any(|c| c.is_ascii_uppercase()) {
         return Err("ต้องมีตัวพิมพ์ใหญ่อย่างน้อย 1 ตัว");
@@ -88,7 +128,7 @@ pub fn verify_totp_with_step(
     }
     for offset in [-1i64, 0, 1] {
         if let Some((expected, step)) = generate_totp(secret_base32, unix_secs, offset) {
-            if expected == trimmed && step > last_used_step {
+            if constant_time_eq(expected.as_bytes(), trimmed.as_bytes()) && step > last_used_step {
                 return Some(step);
             }
         }
@@ -140,10 +180,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn password_verification_and_strength() {
-        let h = hash_password("Admin@RjVax2569", "admin");
-        assert!(verify_password("Admin@RjVax2569", "admin", &h));
-        assert!(!verify_password("wrong", "admin", &h));
+    fn password_verification_v2_and_legacy_v1() {
+        let h_v2 = hash_password("Admin@RjVax2569", "admin");
+        assert!(h_v2.starts_with(HASH_V2_PREFIX));
+        assert!(verify_password("Admin@RjVax2569", "admin", &h_v2));
+        assert!(!verify_password("wrong", "admin", &h_v2));
+
+        // Legacy v1 hash compatibility
+        let legacy_hash = "ab7ac7538d39134ea0e5ad4456fb1475223ce29d3968a1d876ca6f2a843b3dfc";
+        assert!(verify_password("Admin@RjVax2569", "admin", legacy_hash));
+        assert!(!verify_password("wrong", "admin", legacy_hash));
+
         assert!(validate_password_strength("Admin@RjVax2569").is_ok());
         assert!(validate_password_strength("short1A").is_err());
     }
