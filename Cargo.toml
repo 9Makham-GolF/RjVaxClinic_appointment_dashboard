@@ -22,3 +22,5 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+[build-dependencies]
+syn = { version = "2", features = ["visit-mut"] }
