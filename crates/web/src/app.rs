@@ -53,10 +53,10 @@ pub fn App() -> impl IntoView {
         <div class="app-shell">
             <header class="topbar">
                 <div class="brand">
-                    <div class="brand-badge">"RV"</div>
+                    <img class="brand-logo" src="logo-clinic.svg" alt="โลโก้คลินิกวัคซีนผู้ใหญ่ รพ.ราชวิถี" />
                     <div>
                         <h1 class="brand-title">"RJ.VaxClinic"</h1>
-                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v3.3.0 Rust"</p>
+                        <p class="brand-sub">"คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี • v3.4.0 Rust"</p>
                     </div>
                 </div>
 
