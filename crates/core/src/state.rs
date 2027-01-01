@@ -10,6 +10,7 @@ pub const MAX_ADHOC_DATES: usize = 200;
 pub const MAX_AUDIT_LOGS: usize = 200;
 pub const MAX_PASSKEYS: usize = 10;
 pub const MAX_ASSISTANTS: usize = 20;
+pub const MAX_ASSISTANT_PASSKEYS: usize = 5;
 
 fn default_true() -> bool {
     true
@@ -67,6 +68,8 @@ pub struct AssistantUser {
     pub created_at: String,
     #[serde(default)]
     pub last_login_at: Option<String>,
+    #[serde(default)]
+    pub passkeys: Vec<PasskeyCredential>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -127,7 +130,7 @@ pub struct ClinicState {
 impl Default for ClinicState {
     fn default() -> Self {
         Self {
-            version: "4.4.0".to_string(),
+            version: "4.5.0".to_string(),
             updated_at: "2027-01-01T15:00:00+07:00".to_string(),
             clinic: DEFAULT_CLINIC_NAME.to_string(),
             balance_mode: "max_2".to_string(),
@@ -533,6 +536,7 @@ impl ClinicState {
             enabled: true,
             created_at: timestamp.clone(),
             last_login_at: None,
+            passkeys: vec![],
         });
         self.push_log(
             timestamp,
@@ -639,6 +643,223 @@ impl ClinicState {
             );
         }
         Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_assistant_passkey(
+        &mut self,
+        username: &str,
+        id: String,
+        label: &str,
+        public_key_spki: String,
+        alg: i32,
+        device_info: &str,
+        timestamp: String,
+    ) -> Result<(), &'static str> {
+        let trimmed_id = id.trim();
+        if trimmed_id.is_empty() || trimmed_id.len() > 512 {
+            return Err("ข้อมูล Passkey Credential ID ไม่ถูกต้อง");
+        }
+        let trimmed_spki = public_key_spki.trim();
+        if trimmed_spki.is_empty() || trimmed_spki.len() > 2048 {
+            return Err("ไม่พบ Public Key ของอุปกรณ์ (เบราว์เซอร์ไม่รองรับการส่งออกคีย์)");
+        }
+        // Prevent cross-account credential reuse (Admin or any Assistant)
+        if self.admin_auth.passkeys.iter().any(|p| p.id == trimmed_id)
+            || self
+                .admin_auth
+                .assistants
+                .iter()
+                .any(|a| a.passkeys.iter().any(|p| p.id == trimmed_id))
+        {
+            return Err("อุปกรณ์นี้ถูกลงทะเบียนในระบบแล้ว");
+        }
+        let clean_label = if label.trim().is_empty() {
+            "อุปกรณ์ผู้ช่วย (Biometrics)".to_string()
+        } else {
+            sanitize_label(label, 60)?
+        };
+        let clean_info = sanitize_label(device_info, 80).unwrap_or_else(|_| "ไม่ระบุอุปกรณ์".into());
+
+        let mut owner_display = None;
+        for a in &mut self.admin_auth.assistants {
+            if a.username == username {
+                if !a.enabled {
+                    return Err("บัญชีผู้ช่วยนี้ถูกระงับสิทธิ์อยู่");
+                }
+                if a.passkeys.len() >= MAX_ASSISTANT_PASSKEYS {
+                    return Err("ลงทะเบียนอุปกรณ์ได้สูงสุด 5 เครื่องต่อผู้ช่วย 1 คน");
+                }
+                a.passkeys.push(PasskeyCredential {
+                    id: trimmed_id.to_string(),
+                    label: clean_label.clone(),
+                    public_key_spki: trimmed_spki.to_string(),
+                    alg,
+                    device_info: clean_info,
+                    enabled: true,
+                    created_at: timestamp.clone(),
+                    last_used_at: None,
+                });
+                owner_display = Some(a.display_name.clone());
+                break;
+            }
+        }
+        let Some(display) = owner_display else {
+            return Err("ไม่พบบัญชีผู้ช่วยผู้ดูแลระบบ");
+        };
+        self.push_log(
+            timestamp,
+            username,
+            "ADD_ASSISTANT_PASSKEY",
+            format!("ลงทะเบียน Biometrics ผู้ช่วย {display} ({username}): {clean_label}"),
+        );
+        Ok(())
+    }
+
+    pub fn toggle_assistant_passkey_enabled(
+        &mut self,
+        username: &str,
+        id: &str,
+        actor: &str,
+        timestamp: String,
+    ) -> Option<bool> {
+        let mut new_state = None;
+        let mut label = String::new();
+        for a in &mut self.admin_auth.assistants {
+            if a.username == username {
+                for p in &mut a.passkeys {
+                    if p.id == id {
+                        p.enabled = !p.enabled;
+                        new_state = Some(p.enabled);
+                        label = p.label.clone();
+                        break;
+                    }
+                }
+                break;
+            }
+        }
+        if let Some(enabled) = new_state {
+            let msg = if enabled {
+                format!("เปิดสิทธิ์ Biometrics ผู้ช่วย ({username}): {label}")
+            } else {
+                format!("ระงับสิทธิ์ Biometrics ผู้ช่วย ({username}): {label}")
+            };
+            self.push_log(timestamp, actor, "TOGGLE_ASSISTANT_PASSKEY", msg);
+        }
+        new_state
+    }
+
+    pub fn rename_assistant_passkey(
+        &mut self,
+        username: &str,
+        id: &str,
+        new_label: &str,
+        actor: &str,
+        timestamp: String,
+    ) -> Result<(), &'static str> {
+        let clean = sanitize_label(new_label, 60)?;
+        let mut old_label = None;
+        for a in &mut self.admin_auth.assistants {
+            if a.username == username {
+                for p in &mut a.passkeys {
+                    if p.id == id {
+                        old_label = Some(p.label.clone());
+                        p.label = clean.clone();
+                        break;
+                    }
+                }
+                break;
+            }
+        }
+        let Some(prev) = old_label else {
+            return Err("ไม่พบอุปกรณ์ที่ต้องการแก้ไขชื่อ");
+        };
+        if prev != clean {
+            self.push_log(
+                timestamp,
+                actor,
+                "RENAME_ASSISTANT_PASSKEY",
+                format!("เปลี่ยนชื่ออุปกรณ์ผู้ช่วย ({username}): {prev} -> {clean}"),
+            );
+        }
+        Ok(())
+    }
+
+    pub fn remove_assistant_passkey(
+        &mut self,
+        username: &str,
+        id: &str,
+        actor: &str,
+        timestamp: String,
+    ) {
+        let mut removed = None;
+        for a in &mut self.admin_auth.assistants {
+            if a.username == username {
+                removed = a.passkeys.iter().find(|p| p.id == id).map(|p| p.label.clone());
+                a.passkeys.retain(|p| p.id != id);
+                break;
+            }
+        }
+        if let Some(lbl) = removed {
+            self.push_log(
+                timestamp,
+                actor,
+                "REMOVE_ASSISTANT_PASSKEY",
+                format!("ถอนสิทธิ์ Biometrics ผู้ช่วย ({username}): {lbl}"),
+            );
+        }
+    }
+
+    pub fn clear_assistant_passkeys(&mut self, username: &str, timestamp: String) -> usize {
+        let mut count = 0usize;
+        let mut display = String::new();
+        for a in &mut self.admin_auth.assistants {
+            if a.username == username {
+                count = a.passkeys.len();
+                display = a.display_name.clone();
+                a.passkeys.clear();
+                break;
+            }
+        }
+        if count > 0 {
+            self.push_log(
+                timestamp,
+                "admin",
+                "CLEAR_ASSISTANT_PASSKEYS",
+                format!("ล้างสิทธิ์ Biometrics ทั้งหมด ({count} อุปกรณ์) ของผู้ช่วย {display} ({username})"),
+            );
+        }
+        count
+    }
+
+    pub fn record_assistant_passkey_login(
+        &mut self,
+        username: &str,
+        id: &str,
+        timestamp: String,
+    ) {
+        let mut detail_pair = None;
+        for a in &mut self.admin_auth.assistants {
+            if a.username == username {
+                a.last_login_at = Some(timestamp.clone());
+                for p in &mut a.passkeys {
+                    if p.id == id {
+                        p.last_used_at = Some(timestamp.clone());
+                        detail_pair = Some((a.display_name.clone(), p.label.clone()));
+                        break;
+                    }
+                }
+                break;
+            }
+        }
+        if let Some((display, dev)) = detail_pair {
+            self.push_log(
+                timestamp,
+                username,
+                "LOGIN_ASSISTANT_PASSKEY",
+                format!("เข้าสู่ระบบผู้ช่วย ({display}) ด้วย Biometrics: {dev}"),
+            );
+        }
     }
 
     pub fn record_assistant_login(&mut self, username: &str, timestamp: String) {

@@ -46,8 +46,8 @@ pub fn AdminModal(
             return;
         }
 
-        let allowed_creds: Vec<AllowedPasskey> = state
-            .get()
+        let st_snap = state.get();
+        let mut allowed_creds: Vec<AllowedPasskey> = st_snap
             .admin_auth
             .passkeys
             .iter()
@@ -58,6 +58,15 @@ pub fn AdminModal(
                 alg: p.alg,
             })
             .collect();
+        for a in st_snap.admin_auth.assistants.iter().filter(|a| a.enabled) {
+            for p in a.passkeys.iter().filter(|p| p.enabled) {
+                allowed_creds.push(AllowedPasskey {
+                    id: p.id.clone(),
+                    public_key_spki: p.public_key_spki.clone(),
+                    alg: p.alg,
+                });
+            }
+        }
         if allowed_creds.is_empty() {
             set_error_msg.set(Some(
                 "ไม่มีอุปกรณ์ที่เปิดใช้งาน Passkey / Biometrics ในระบบ (หรือถูกระงับสิทธิ์อยู่)".to_string(),
@@ -71,27 +80,74 @@ pub fn AdminModal(
         spawn_local(async move {
             match authenticate_admin_passkey(&allowed_creds).await {
                 Ok(matched_id) => {
-                    let mut lim = load_rate_limiter();
-                    lim.reset_failures();
-                    save_rate_limiter(&lim);
+                    let cur = state.get();
+                    let is_admin_pk = cur
+                        .admin_auth
+                        .passkeys
+                        .iter()
+                        .any(|p| p.id == matched_id && p.enabled);
 
-                    let mut synced_state = None;
-                    set_state.update(|st| {
-                        st.record_passkey_login(&matched_id, now_iso_bkk());
-                        save_state(st);
-                        synced_state = Some(st.clone());
-                    });
-                    if let Some(st) = synced_state {
-                        auto_sync_if_configured(st, on_toast);
+                    if is_admin_pk {
+                        let mut lim = load_rate_limiter();
+                        lim.reset_failures();
+                        save_rate_limiter(&lim);
+
+                        let mut synced_state = None;
+                        set_state.update(|st| {
+                            st.record_passkey_login(&matched_id, now_iso_bkk());
+                            save_state(st);
+                            synced_state = Some(st.clone());
+                        });
+                        if let Some(st) = synced_state {
+                            auto_sync_if_configured(st, on_toast);
+                        }
+
+                        set_auth_session(&AuthSession::Admin);
+                        set_auth_session_sig.set(AuthSession::Admin);
+                        set_password.set(String::new());
+                        set_totp_code.set(String::new());
+                        set_error_msg.set(None);
+                        set_open.set(false);
+                        on_toast.call("ยืนยันตัวตนผู้ดูแลระบบด้วย Biometrics สำเร็จ (ล็อกอัตโนมัติใน 15 นาที)".to_string());
+                    } else if let Some((asst_u, asst_name)) = cur
+                        .admin_auth
+                        .assistants
+                        .iter()
+                        .find(|a| a.enabled && a.passkeys.iter().any(|p| p.id == matched_id && p.enabled))
+                        .map(|a| (a.username.clone(), a.display_name.clone()))
+                    {
+                        let mut lim = load_rate_limiter();
+                        lim.reset_failures();
+                        save_rate_limiter(&lim);
+
+                        let mut synced_state = None;
+                        set_state.update(|st| {
+                            st.record_assistant_passkey_login(&asst_u, &matched_id, now_iso_bkk());
+                            save_state(st);
+                            synced_state = Some(st.clone());
+                        });
+                        if let Some(st) = synced_state {
+                            auto_sync_if_configured(st, on_toast);
+                        }
+
+                        let sess = AuthSession::Assistant {
+                            username: asst_u,
+                            display_name: asst_name.clone(),
+                        };
+                        set_auth_session(&sess);
+                        set_auth_session_sig.set(sess);
+                        set_password.set(String::new());
+                        set_totp_code.set(String::new());
+                        set_error_msg.set(None);
+                        set_open.set(false);
+                        on_toast.call(format!(
+                            "เข้าสู่ระบบผู้ช่วย ({asst_name}) ด้วย Biometrics สำเร็จ"
+                        ));
+                    } else {
+                        set_error_msg.set(Some(
+                            "อุปกรณ์หรือบัญชีนี้ถูกระงับสิทธิ์อยู่ ไม่สามารถเข้าสู่ระบบได้".to_string(),
+                        ));
                     }
-
-                    set_auth_session(&AuthSession::Admin);
-                    set_auth_session_sig.set(AuthSession::Admin);
-                    set_password.set(String::new());
-                    set_totp_code.set(String::new());
-                    set_error_msg.set(None);
-                    set_open.set(false);
-                    on_toast.call("ยืนยันตัวตนด้วย Passkey / Biometrics สำเร็จ (ล็อกอัตโนมัติใน 15 นาที)".to_string());
                 }
                 Err(msg) => {
                     let mut lim = load_rate_limiter();
@@ -249,7 +305,9 @@ pub fn AdminModal(
                 u.is_empty() || u == "admin"
             };
             let need_totp = st.admin_auth.totp_enabled;
-            let has_passkeys = st.admin_auth.passkeys.iter().any(|p| p.enabled) && is_webauthn_supported();
+            let has_any_pk = st.admin_auth.passkeys.iter().any(|p| p.enabled)
+                || st.admin_auth.assistants.iter().any(|a| a.enabled && a.passkeys.iter().any(|p| p.enabled));
+            let has_passkeys = has_any_pk && is_webauthn_supported();
             view! {
                 <div class="modal-backdrop" on:click=move |_| set_open.set(false)>
                     <div class="modal-card" on:click=move |ev| ev.stop_propagation()>

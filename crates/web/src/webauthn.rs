@@ -83,6 +83,14 @@ pub async fn register_admin_passkey(
     username: &str,
     existing_ids: &[String],
 ) -> Result<RegisteredPasskey, String> {
+    register_passkey_for_user(username, "ผู้ดูแลระบบ RJ.VaxClinic", existing_ids).await
+}
+
+pub async fn register_passkey_for_user(
+    username: &str,
+    display_name: &str,
+    existing_ids: &[String],
+) -> Result<RegisteredPasskey, String> {
     let obj = helper_obj()?;
     let fn_val = Reflect::get(&obj, &JsValue::from_str("registerPasskey"))
         .map_err(|_| "ไม่พบฟังก์ชัน registerPasskey")?;
@@ -94,7 +102,7 @@ pub async fn register_admin_passkey(
     let args = Array::new();
     args.push(&JsValue::from_str("RJ.VaxClinic"));
     args.push(&JsValue::from_str(username));
-    args.push(&JsValue::from_str("ผู้ดูแลระบบ RJ.VaxClinic"));
+    args.push(&JsValue::from_str(display_name));
     args.push(&JsValue::from_str(&existing_json));
 
     let promise_val = func.apply(&obj, &args).map_err(extract_js_error)?;

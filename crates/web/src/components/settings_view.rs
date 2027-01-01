@@ -2,7 +2,7 @@ use crate::components::confirm_modal::ConfirmRequest;
 use crate::components::password_input::PasswordInput;
 use crate::storage::{
     clear_gh_token, copy_text, load_gh_token, now_unix_secs, save_gh_token, save_state,
-    touch_admin_session,
+    touch_admin_session, AuthSession,
 };
 use crate::sync::{
     auto_sync_if_configured, fetch_remote_state, push_state_to_github, DEFAULT_GH_OWNER,
@@ -10,7 +10,7 @@ use crate::sync::{
 };
 use crate::webauthn::{
     build_totp_uri, generate_random_totp_secret, is_webauthn_supported, register_admin_passkey,
-    render_qr_svg,
+    register_passkey_for_user, render_qr_svg,
 };
 use leptos::*;
 use rjvax_core::{
@@ -42,6 +42,7 @@ fn is_login_log(action: &str) -> bool {
 enum RenameTarget {
     Assistant(String),
     Passkey(String),
+    AssistantPasskey(String, String),
 }
 
 #[component]
@@ -49,6 +50,7 @@ pub fn SettingsView(
     state: ReadSignal<ClinicState>,
     set_state: WriteSignal<ClinicState>,
     is_admin: ReadSignal<bool>,
+    auth_session: ReadSignal<AuthSession>,
     ask_confirm: Callback<ConfirmRequest>,
     on_toast: Callback<String>,
 ) -> impl IntoView {
@@ -75,6 +77,8 @@ pub fn SettingsView(
     let (rename_input, set_rename_input) = create_signal(String::new());
     let (mobile_asst_modal, set_mobile_asst_modal) = create_signal(Option::<String>::None);
     let (mobile_pk_modal, set_mobile_pk_modal) = create_signal(Option::<String>::None);
+    let (my_pk_label, set_my_pk_label) = create_signal(String::new());
+    let (my_pk_busy, set_my_pk_busy) = create_signal(false);
 
     let submit_rename = move |_| {
         let Some(target) = rename_target.get() else {
@@ -92,6 +96,10 @@ pub fn SettingsView(
             res = match &target {
                 RenameTarget::Assistant(u) => st.rename_assistant(u, &new_val, now_iso_bkk()),
                 RenameTarget::Passkey(id) => st.rename_passkey(id, &new_val, now_iso_bkk()),
+                RenameTarget::AssistantPasskey(u, id) => {
+                    let actor = auth_session.get().actor_label();
+                    st.rename_assistant_passkey(u, id, &new_val, &actor, now_iso_bkk())
+                }
             };
             if res.is_ok() {
                 save_state(st);
@@ -388,6 +396,246 @@ pub fn SettingsView(
             })}
         </div>
 
+
+        {move || match auth_session.get() {
+            AuthSession::Assistant { username, display_name } => {
+                let u_reg = username.clone();
+                let d_reg = display_name.clone();
+                let u_list = username.clone();
+                let u_title = display_name.clone();
+                let u_badge = username.clone();
+
+                let register_my_biometrics = move |_| {
+                    if !is_webauthn_supported() {
+                        on_toast.call("เบราว์เซอร์หรืออุปกรณ์นี้ไม่รองรับ Passkey / Biometrics".to_string());
+                        return;
+                    }
+                    touch_admin_session();
+                    set_my_pk_busy.set(true);
+                    let lbl = my_pk_label.get().trim().to_string();
+                    let cur_st = state.get();
+                    let mut existing_ids: Vec<String> = cur_st
+                        .admin_auth
+                        .passkeys
+                        .iter()
+                        .map(|p| p.id.clone())
+                        .collect();
+                    for a in &cur_st.admin_auth.assistants {
+                        for p in &a.passkeys {
+                            existing_ids.push(p.id.clone());
+                        }
+                    }
+                    let uname = u_reg.clone();
+                    let dname = format!("{d_reg} (ผู้ช่วย RJ.VaxClinic)");
+                    spawn_local(async move {
+                        match register_passkey_for_user(&uname, &dname, &existing_ids).await {
+                            Ok(reg) => {
+                                let mut res = Ok(());
+                                let mut synced_state = None;
+                                set_state.update(|st| {
+                                    res = st.add_assistant_passkey(
+                                        &uname,
+                                        reg.id.clone(),
+                                        &lbl,
+                                        reg.public_key_spki.clone(),
+                                        reg.alg,
+                                        &reg.device_info,
+                                        now_iso_bkk(),
+                                    );
+                                    if res.is_ok() {
+                                        save_state(st);
+                                        synced_state = Some(st.clone());
+                                    }
+                                });
+                                match res {
+                                    Ok(()) => {
+                                        set_my_pk_label.set(String::new());
+                                        on_toast.call("ลงทะเบียน Biometrics สำเร็จ ครั้งหน้าเข้าสู่ระบบด้วยการสแกนนิ้ว/ใบหน้าได้ทันที".to_string());
+                                        if let Some(st) = synced_state {
+                                            auto_sync_if_configured(st, on_toast);
+                                        }
+                                    }
+                                    Err(e) => on_toast.call(e.to_string()),
+                                }
+                            }
+                            Err(e) => on_toast.call(e),
+                        }
+                        set_my_pk_busy.set(false);
+                    });
+                };
+
+                Some(view! {
+                    <div class="card">
+                        <h2 class="card-title">{format!("อุปกรณ์ Biometrics / Passkey ของฉัน ({u_title})")}</h2>
+                        <p class="muted" style="margin-top: 0;">
+                            {format!("ลงทะเบียนสแกนนิ้วหรือใบหน้าเฉพาะบัญชี @{u_badge} (สูงสุด 5 เครื่อง) เพื่อเข้าสู่ระบบจัดการวันหยุดได้ทันทีโดยไม่ต้องพิมพ์รหัสผ่าน")}
+                        </p>
+                        <div class="controls-row" style="margin-bottom: 14px;">
+                            <div class="field" style="flex: 1;">
+                                <label>"ชื่ออุปกรณ์นี้ (ไม่บังคับ)"</label>
+                                <input
+                                    type="text"
+                                    maxlength="60"
+                                    placeholder="เช่น มือถือของฉัน หรือ คอมฯ โต๊ะคัดกรอง"
+                                    prop:value=my_pk_label
+                                    on:input=move |ev| set_my_pk_label.set(event_target_value(&ev))
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                class="btn btn-primary"
+                                disabled=move || my_pk_busy.get()
+                                on:click=register_my_biometrics
+                            >
+                                {move || if my_pk_busy.get() { "กำลังยืนยัน Biometrics..." } else { "+ ลงทะเบียน Biometrics เครื่องนี้" }}
+                            </button>
+                        </div>
+
+                        <div style="display: flex; flex-direction: column; gap: 8px;">
+                            {move || {
+                                let pks = state
+                                    .get()
+                                    .admin_auth
+                                    .assistants
+                                    .into_iter()
+                                    .find(|a| a.username == u_list)
+                                    .map(|a| a.passkeys)
+                                    .unwrap_or_default();
+                                if pks.is_empty() {
+                                    view! {
+                                        <div class="mobile-entity-empty muted">
+                                            "ยังไม่ได้ลงทะเบียน Biometrics สำหรับบัญชีของคุณ"
+                                        </div>
+                                    }.into_view()
+                                } else {
+                                    pks.into_iter().map(|pk| {
+                                        let u_ren = u_list.clone();
+                                        let id_ren = pk.id.clone();
+                                        let lbl_ren = pk.label.clone();
+                                        let u_tog = u_list.clone();
+                                        let id_tog = pk.id.clone();
+                                        let lbl_tog = pk.label.clone();
+                                        let u_del = u_list.clone();
+                                        let id_del = pk.id.clone();
+                                        let lbl_del = pk.label.clone();
+                                        let enabled = pk.enabled;
+                                        let last_used = pk.last_used_at.clone().unwrap_or_else(|| "ยังไม่เคยใช้งาน".to_string());
+                                        view! {
+                                            <div class="detail-meta-list" style="margin: 0;">
+                                                <div class="detail-meta-row">
+                                                    <div class="name-edit-row">
+                                                        <strong>{pk.label}</strong>
+                                                        <button
+                                                            type="button"
+                                                            class="btn-icon-edit"
+                                                            title="แก้ไขชื่ออุปกรณ์"
+                                                            aria-label="แก้ไขชื่ออุปกรณ์"
+                                                            on:click=move |_| {
+                                                                set_rename_input.set(lbl_ren.clone());
+                                                                set_rename_target.set(Some(RenameTarget::AssistantPasskey(u_ren.clone(), id_ren.clone())));
+                                                            }
+                                                        >
+                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                                <path d="M12 20h9"/>
+                                                                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                                                            </svg>
+                                                        </button>
+                                                    </div>
+                                                    {if enabled {
+                                                        view! { <span class="badge badge-ok">"เปิดใช้งาน"</span> }.into_view()
+                                                    } else {
+                                                        view! { <span class="badge badge-shift">"ระงับสิทธิ์"</span> }.into_view()
+                                                    }}
+                                                </div>
+                                                <div class="muted" style="font-size: 12px;">
+                                                    {pk.device_info}{" • ล่าสุด: "}{last_used}
+                                                </div>
+                                                <div style="display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap;">
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm"
+                                                        on:click=move |_| {
+                                                            let u = u_tog.clone();
+                                                            let pid = id_tog.clone();
+                                                            if !enabled {
+                                                                touch_admin_session();
+                                                                let mut synced_state = None;
+                                                                set_state.update(|st| {
+                                                                    st.toggle_assistant_passkey_enabled(&u, &pid, &u, now_iso_bkk());
+                                                                    save_state(st);
+                                                                    synced_state = Some(st.clone());
+                                                                });
+                                                                on_toast.call("เปิดสิทธิ์อุปกรณ์ Biometrics แล้ว".to_string());
+                                                                if let Some(st) = synced_state {
+                                                                    auto_sync_if_configured(st, on_toast);
+                                                                }
+                                                            } else {
+                                                                let u_ok = u.clone();
+                                                                let pid_ok = pid.clone();
+                                                                ask_confirm.call(ConfirmRequest {
+                                                                    title: "ยืนยันการระงับสิทธิ์อุปกรณ์".to_string(),
+                                                                    message: format!("ต้องการระงับสิทธิ์ Biometrics ของอุปกรณ์ \"{}\" ชั่วคราวหรือไม่?", lbl_tog),
+                                                                    confirm_label: "ยืนยันระงับสิทธิ์".to_string(),
+                                                                    is_danger: true,
+                                                                    on_confirm: Callback::new(move |_| {
+                                                                        touch_admin_session();
+                                                                        let mut synced_state = None;
+                                                                        set_state.update(|st| {
+                                                                            st.toggle_assistant_passkey_enabled(&u_ok, &pid_ok, &u_ok, now_iso_bkk());
+                                                                            save_state(st);
+                                                                            synced_state = Some(st.clone());
+                                                                        });
+                                                                        on_toast.call("ระงับสิทธิ์อุปกรณ์ Biometrics แล้ว".to_string());
+                                                                        if let Some(st) = synced_state {
+                                                                            auto_sync_if_configured(st, on_toast);
+                                                                        }
+                                                                    }),
+                                                                });
+                                                            }
+                                                        }
+                                                    >
+                                                        {if enabled { "ระงับ" } else { "เปิดใช้" }}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        class="btn btn-sm btn-danger"
+                                                        on:click=move |_| {
+                                                            let u_ok = u_del.clone();
+                                                            let pid_ok = id_del.clone();
+                                                            ask_confirm.call(ConfirmRequest {
+                                                                title: "ยืนยันการถอนสิทธิ์อุปกรณ์".to_string(),
+                                                                message: format!("ต้องการถอนสิทธิ์ Biometrics ของอุปกรณ์ \"{}\" ออกจากบัญชีของคุณถาวรหรือไม่?", lbl_del),
+                                                                confirm_label: "ยืนยันถอนสิทธิ์".to_string(),
+                                                                is_danger: true,
+                                                                on_confirm: Callback::new(move |_| {
+                                                                    touch_admin_session();
+                                                                    let mut synced_state = None;
+                                                                    set_state.update(|st| {
+                                                                        st.remove_assistant_passkey(&u_ok, &pid_ok, &u_ok, now_iso_bkk());
+                                                                        save_state(st);
+                                                                        synced_state = Some(st.clone());
+                                                                    });
+                                                                    on_toast.call("ถอนสิทธิ์อุปกรณ์ Biometrics แล้ว".to_string());
+                                                                    if let Some(st) = synced_state {
+                                                                        auto_sync_if_configured(st, on_toast);
+                                                                    }
+                                                                }),
+                                                            });
+                                                        }
+                                                    >"ถอนสิทธิ์"</button>
+                                                </div>
+                                            </div>
+                                        }
+                                    }).collect_view()
+                                }
+                            }}
+                        </div>
+                    </div>
+                })
+            }
+            _ => None,
+        }}
+
         {move || is_admin.get().then(|| view! {
             // Assistant Admins Management Card
             <div class="card">
@@ -486,7 +734,10 @@ pub fn SettingsView(
                                                             </svg>
                                                         </button>
                                                     </div>
-                                                    <div class="muted" style="font-size: 12px;">{"Username: "}{a.username}</div>
+                                                    <div class="muted" style="font-size: 12px;">
+                                                        {"Username: "}{a.username}
+                                                        {" • Biometrics: "}{a.passkeys.len()}{" อุปกรณ์"}
+                                                    </div>
                                                 </td>
                                                 <td>
                                                     {if enabled {
@@ -1181,6 +1432,9 @@ pub fn SettingsView(
                 let n_tog = a.display_name.clone();
                 let u_del = a.username.clone();
                 let n_del = a.display_name.clone();
+                let u_clr = a.username.clone();
+                let n_clr = a.display_name.clone();
+                let pk_count = a.passkeys.len();
                 let enabled = a.enabled;
                 let last_login = a.last_login_at.clone().unwrap_or_else(|| "ยังไม่เคยเข้าสู่ระบบ".to_string());
                 view! {
@@ -1220,6 +1474,10 @@ pub fn SettingsView(
                                 <div class="detail-meta-row">
                                     <span class="muted">"เพิ่มเมื่อ"</span>
                                     <span class="date-iso">{a.created_at}</span>
+                                </div>
+                                <div class="detail-meta-row">
+                                    <span class="muted">"Biometrics"</span>
+                                    <span>{format!("{} อุปกรณ์", a.passkeys.len())}</span>
                                 </div>
                                 <div class="detail-meta-row">
                                     <span class="muted">"เข้าใช้ล่าสุด"</span>
@@ -1303,6 +1561,37 @@ pub fn SettingsView(
                                         });
                                     }
                                 >"ลบบัญชีผู้ช่วย"</button>
+                                {(pk_count > 0).then(|| view! {
+                                    <button
+                                        type="button"
+                                        class="btn btn-sm"
+                                        on:click=move |_| {
+                                            let uname_ok = u_clr.clone();
+                                            ask_confirm.call(ConfirmRequest {
+                                                title: "ยืนยันการล้าง Biometrics ผู้ช่วย".to_string(),
+                                                message: format!(
+                                                    "ต้องการล้างอุปกรณ์ Biometrics ทั้งหมด ({} อุปกรณ์) ของผู้ช่วย \"{}\" หรือไม่?",
+                                                    pk_count, n_clr
+                                                ),
+                                                confirm_label: "ยืนยันล้าง Biometrics".to_string(),
+                                                is_danger: true,
+                                                on_confirm: Callback::new(move |_| {
+                                                    touch_admin_session();
+                                                    let mut synced_state = None;
+                                                    set_state.update(|st| {
+                                                        st.clear_assistant_passkeys(&uname_ok, now_iso_bkk());
+                                                        save_state(st);
+                                                        synced_state = Some(st.clone());
+                                                    });
+                                                    on_toast.call("ล้าง Biometrics ของผู้ช่วยแล้ว".to_string());
+                                                    if let Some(st) = synced_state {
+                                                        auto_sync_if_configured(st, on_toast);
+                                                    }
+                                                }),
+                                            });
+                                        }
+                                    >"ล้าง Biometrics ทั้งหมดของผู้ช่วย"</button>
+                                })}
                                 <button
                                     type="button"
                                     class="btn btn-soft"
@@ -1468,11 +1757,14 @@ pub fn SettingsView(
                 }
             })}
 
+        })}
+
             // In-App Rename Modal (overlays above tables and mobile detail modals)
             {move || rename_target.get().map(|target| {
                 let title = match target {
                     RenameTarget::Assistant(_) => "แก้ไขชื่อผู้ช่วยผู้ดูแลระบบ",
                     RenameTarget::Passkey(_) => "แก้ไขชื่ออุปกรณ์ผู้ดูแลระบบ",
+                    RenameTarget::AssistantPasskey(_, _) => "แก้ไขชื่ออุปกรณ์ Biometrics ของฉัน",
                 };
                 view! {
                     <div class="modal-backdrop modal-layer-top" on:click=move |_| set_rename_target.set(None)>
@@ -1504,6 +1796,5 @@ pub fn SettingsView(
                     </div>
                 }
             })}
-        })}
     }
 }
