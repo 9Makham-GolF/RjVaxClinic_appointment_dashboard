@@ -1,4 +1,4 @@
-# RJ.VaxClinic — ระบบคำนวณและเกลี่ยวันนัดหมายอัตโนมัติ (v4.1.1)
+# RJ.VaxClinic — ระบบคำนวณและเกลี่ยวันนัดหมายอัตโนมัติ (v4.1.2)
 
 **คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี**  
 พัฒนาด้วยระบบนิเวศภาษา **Rust 100%** (WebAssembly PWA + E-Ink Image Generator + Thai Holiday Synchronizer + ESP32-S3 Firmware)

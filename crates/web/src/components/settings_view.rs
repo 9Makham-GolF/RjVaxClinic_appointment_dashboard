@@ -28,6 +28,14 @@ fn now_iso_bkk() -> String {
     )
 }
 
+fn is_holiday_log(action: &str) -> bool {
+    action.contains("HOLIDAY") || action.contains("ADHOC")
+}
+
+fn is_login_log(action: &str) -> bool {
+    action.starts_with("LOGIN_")
+}
+
 #[component]
 pub fn SettingsView(
     state: ReadSignal<ClinicState>,
@@ -566,10 +574,76 @@ pub fn SettingsView(
                 </div>
             </div>
 
-            // System Audit Log Card (edits & config changes only)
+            // 1. Holiday Audit Log Card
             <div class="card">
-                <h2 class="card-title">"ประวัติการแก้ไขระบบ (System Audit Log)"</h2>
-                <div class="table-wrap">
+                <div class="controls-row" style="align-items: center; margin-bottom: 10px;">
+                    <h2 class="card-title" style="margin: 0;">"ประวัติการแก้ไขวันหยุด"</h2>
+                    <div class="spacer"></div>
+                    <span class="muted">
+                        {move || {
+                            let c = state.get().holiday_logs.iter().filter(|l| is_holiday_log(&l.action)).count();
+                            format!("{c} รายการ")
+                        }}
+                    </span>
+                </div>
+                <div class="table-wrap log-table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>"เวลา"</th>
+                                <th>"การกระทำ"</th>
+                                <th>"รายละเอียด"</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {move || {
+                                let holiday_logs: Vec<_> = state
+                                    .get()
+                                    .holiday_logs
+                                    .into_iter()
+                                    .filter(|l| is_holiday_log(&l.action))
+                                    .collect();
+                                if holiday_logs.is_empty() {
+                                    view! {
+                                        <tr>
+                                            <td colspan="3" class="muted" style="text-align:center; padding: 14px;">
+                                                "ยังไม่มีประวัติการแก้ไขวันหยุด"
+                                            </td>
+                                        </tr>
+                                    }.into_view()
+                                } else {
+                                    holiday_logs.into_iter().map(|log| view! {
+                                        <tr>
+                                            <td class="date-iso">{log.timestamp}</td>
+                                            <td><span class="badge badge-admin">{log.action}</span></td>
+                                            <td>{log.detail}</td>
+                                        </tr>
+                                    }).collect_view()
+                                }
+                            }}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            // 2. System Audit Log Card
+            <div class="card">
+                <div class="controls-row" style="align-items: center; margin-bottom: 10px;">
+                    <h2 class="card-title" style="margin: 0;">"ประวัติการแก้ไขระบบ"</h2>
+                    <div class="spacer"></div>
+                    <span class="muted">
+                        {move || {
+                            let c = state
+                                .get()
+                                .holiday_logs
+                                .iter()
+                                .filter(|l| !is_holiday_log(&l.action) && !is_login_log(&l.action))
+                                .count();
+                            format!("{c} รายการ")
+                        }}
+                    </span>
+                </div>
+                <div class="table-wrap log-table-scroll">
                     <table>
                         <thead>
                             <tr>
@@ -584,7 +658,7 @@ pub fn SettingsView(
                                     .get()
                                     .holiday_logs
                                     .into_iter()
-                                    .filter(|l| !l.action.starts_with("LOGIN_"))
+                                    .filter(|l| !is_holiday_log(&l.action) && !is_login_log(&l.action))
                                     .collect();
                                 if sys_logs.is_empty() {
                                     view! {
@@ -609,10 +683,19 @@ pub fn SettingsView(
                 </div>
             </div>
 
-            // Admin Login History Card (Passkey / Password + 2FA logins)
+            // 3. Admin Login History Card
             <div class="card">
-                <h2 class="card-title">"ประวัติการเข้าสู่ระบบ (Admin Login History)"</h2>
-                <div class="table-wrap">
+                <div class="controls-row" style="align-items: center; margin-bottom: 10px;">
+                    <h2 class="card-title" style="margin: 0;">"ประวัติการเข้าสู่ระบบ"</h2>
+                    <div class="spacer"></div>
+                    <span class="muted">
+                        {move || {
+                            let c = state.get().holiday_logs.iter().filter(|l| is_login_log(&l.action)).count();
+                            format!("{c} รายการ")
+                        }}
+                    </span>
+                </div>
+                <div class="table-wrap log-table-scroll">
                     <table>
                         <thead>
                             <tr>
@@ -627,7 +710,7 @@ pub fn SettingsView(
                                     .get()
                                     .holiday_logs
                                     .into_iter()
-                                    .filter(|l| l.action.starts_with("LOGIN_"))
+                                    .filter(|l| is_login_log(&l.action))
                                     .collect();
                                 if login_logs.is_empty() {
                                     view! {

@@ -1,4 +1,4 @@
-# นโยบายความปลอดภัยไซเบอร์ (RJ.VaxClinic v4.1.1)
+# นโยบายความปลอดภัยไซเบอร์ (RJ.VaxClinic v4.1.2)
 
 ## 1. ความปลอดภัยระดับโค้ดและหน่วยความจำ
 - **Rust Memory-Safe (`#![forbid(unsafe_code)]`)** บังคับใช้ใน `rjvax-core`, `rjvax-eink-gen` และ `rjvax-holiday-sync`
