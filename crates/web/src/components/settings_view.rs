@@ -1,5 +1,6 @@
 use crate::storage::{
-    copy_text, load_gh_token, now_unix_secs, save_gh_token, save_state, touch_admin_session,
+    clear_gh_token, copy_text, load_gh_token, now_unix_secs, save_gh_token, save_state,
+    touch_admin_session,
 };
 use crate::sync::{
     auto_sync_if_configured, push_state_to_github, DEFAULT_GH_OWNER, DEFAULT_GH_REPO,
@@ -60,11 +61,18 @@ pub fn SettingsView(
         set_syncing.set(true);
         spawn_local(async move {
             match push_state_to_github(&token, DEFAULT_GH_OWNER, DEFAULT_GH_REPO, &st).await {
-                Ok(()) => on_toast.call("เปิด Auto-Sync และซิงค์ขึ้น GitHub สำเร็จแล้ว".to_string()),
+                Ok(()) => on_toast.call("บันทึก Token และซิงค์ข้อมูลขึ้น GitHub สำเร็จแล้ว".to_string()),
                 Err(e) => on_toast.call(e),
             }
             set_syncing.set(false);
         });
+    };
+
+    let clear_token = move |_| {
+        touch_admin_session();
+        clear_gh_token();
+        set_gh_token.set(String::new());
+        on_toast.call("ล้าง GitHub Token ออกจากเครื่องนี้แล้ว".to_string());
     };
 
     let change_password = move |_| {
@@ -425,11 +433,11 @@ pub fn SettingsView(
             <div class="card">
                 <h2 class="card-title">"Auto-Sync ข้ามอุปกรณ์ทั้งหมดอัตโนมัติ (Admin)"</h2>
                 <p class="muted" style="margin-top: 0;">
-                    "ทุกอุปกรณ์ (คอมพิวเตอร์และมือถือ) จะดึงข้อมูลล่าสุดอัตโนมัติทุก 60 วินาทีโดยไม่ต้องกดรีเฟรช เมื่อกรอก GitHub Fine-Grained PAT ด้านล่างไว้ในเซสชันนี้ ทุกการแก้ไขวันหยุด Passkey หรือ 2FA จะถูกซิงค์ขึ้น GitHub อัตโนมัติ"
+                    "ทุกอุปกรณ์ (คอมพิวเตอร์และมือถือ) จะดึงข้อมูลล่าสุดจาก GitHub อัตโนมัติทันทีที่เปิดแอปและทุก 60 วินาที เมื่อกรอก GitHub Fine-Grained PAT ด้านล่างครั้งเดียว ระบบจะจำไว้ในเครื่องนี้ (ไม่หายเมื่อออกจากระบบหรือปิดแอป) และซิงค์ทุกการแก้ไขวันหยุด Passkey หรือ 2FA ข้ามอุปกรณ์ให้อัตโนมัติ"
                 </p>
                 <div class="controls-row">
                     <div class="field" style="flex: 1;">
-                        <label>"GitHub Fine-Grained Personal Access Token (เก็บเฉพาะใน sessionStorage)"</label>
+                        <label>"GitHub Fine-Grained Personal Access Token (จำไว้ในเครื่องนี้ • ป้องกันด้วยสิทธิ์ Admin)"</label>
                         <input
                             type="password"
                             placeholder="github_pat_..."
@@ -448,6 +456,9 @@ pub fn SettingsView(
                     >
                         {move || if syncing.get() { "กำลังซิงค์..." } else { "เชื่อมต่อ & ซิงค์ทันที" }}
                     </button>
+                    {move || (!gh_token.get().trim().is_empty()).then(|| view! {
+                        <button class="btn btn-danger" on:click=clear_token>"ล้าง Token"</button>
+                    })}
                 </div>
             </div>
 

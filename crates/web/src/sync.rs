@@ -27,10 +27,44 @@ async fn fetch_json_url(url: &str) -> Option<ClinicState> {
     ClinicState::from_json(&raw).ok()
 }
 
+/// Fetches latest clinic_state.json via GitHub Contents API (zero CDN cache delay).
+async fn fetch_via_github_api(cache_bust: u64) -> Option<ClinicState> {
+    let win = web_sys::window()?;
+    let api_url = format!(
+        "https://api.github.com/repos/{DEFAULT_GH_OWNER}/{DEFAULT_GH_REPO}/contents/clinic_state.json?ref=main&t={cache_bust}"
+    );
+    let headers = Headers::new().ok()?;
+    let _ = headers.set("Accept", "application/vnd.github.raw+json");
+    let token = load_gh_token();
+    if !token.trim().is_empty() {
+        let _ = headers.set("Authorization", &format!("Bearer {}", token.trim()));
+    }
+
+    let opts = RequestInit::new();
+    opts.set_method("GET");
+    opts.set_mode(RequestMode::Cors);
+    opts.set_headers(&headers);
+
+    let req = Request::new_with_str_and_init(&api_url, &opts).ok()?;
+    let resp_val = JsFuture::from(win.fetch_with_request(&req)).await.ok()?;
+    let resp: Response = resp_val.dyn_into().ok()?;
+    if !resp.ok() {
+        return None;
+    }
+    let text_val = JsFuture::from(resp.text().ok()?).await.ok()?;
+    let raw = text_val.as_string()?;
+    ClinicState::from_json(&raw).ok()
+}
+
 /// Fetches latest clinic_state.json automatically across all devices.
-/// Tries GitHub Raw first (updates within seconds after Admin edit), then falls back to local Pages file.
+/// 1) GitHub Contents API (real-time, zero CDN cache)
+/// 2) GitHub Raw (fallback if unauthenticated API quota is busy)
+/// 3) Local GitHub Pages bundle (offline/fallback)
 pub async fn fetch_remote_state() -> Option<ClinicState> {
     let cache_bust = js_sys::Date::now() as u64;
+    if let Some(st) = fetch_via_github_api(cache_bust).await {
+        return Some(st);
+    }
     let raw_url = format!(
         "https://raw.githubusercontent.com/{DEFAULT_GH_OWNER}/{DEFAULT_GH_REPO}/main/clinic_state.json?t={cache_bust}"
     );
@@ -41,10 +75,13 @@ pub async fn fetch_remote_state() -> Option<ClinicState> {
     fetch_json_url(&local_url).await
 }
 
-/// Automatically pushes updated clinic_state.json to GitHub whenever Admin has a PAT in session.
+/// Automatically pushes updated clinic_state.json to GitHub whenever Admin has a saved PAT.
 pub fn auto_sync_if_configured(state: ClinicState, on_toast: Callback<String>) {
     let token = load_gh_token();
     if token.trim().is_empty() {
+        on_toast.call(
+            "บันทึกในเครื่องนี้แล้ว (ยังไม่ได้ซิงค์ข้ามอุปกรณ์ — กรุณาใส่ GitHub PAT ในแท็บตั้งค่า)".to_string(),
+        );
         return;
     }
     spawn_local(async move {
@@ -66,11 +103,13 @@ pub async fn push_state_to_github(
         return Err("กรุณากรอก GitHub Personal Access Token ก่อนซิงค์".to_string());
     }
     let win = web_sys::window().ok_or("ไม่พบ window object")?;
-    let api_url = format!(
+    let base_url = format!(
         "https://api.github.com/repos/{}/{}/contents/clinic_state.json",
         owner.trim(),
         repo.trim()
     );
+    let cache_bust = js_sys::Date::now() as u64;
+    let get_url = format!("{base_url}?ref=main&t={cache_bust}");
 
     let headers = Headers::new().map_err(|_| "สร้าง Headers ไม่สำเร็จ")?;
     let _ = headers.set("Accept", "application/vnd.github+json");
@@ -81,7 +120,7 @@ pub async fn push_state_to_github(
     get_opts.set_method("GET");
     get_opts.set_mode(RequestMode::Cors);
     get_opts.set_headers(&headers);
-    let get_req = Request::new_with_str_and_init(&api_url, &get_opts)
+    let get_req = Request::new_with_str_and_init(&get_url, &get_opts)
         .map_err(|_| "สร้างคำขอ GET ไม่สำเร็จ")?;
     let get_resp_val = JsFuture::from(win.fetch_with_request(&get_req))
         .await
@@ -114,7 +153,7 @@ pub async fn push_state_to_github(
     put_opts.set_headers(&headers);
     put_opts.set_body(&wasm_bindgen::JsValue::from_str(&body));
 
-    let put_req = Request::new_with_str_and_init(&api_url, &put_opts)
+    let put_req = Request::new_with_str_and_init(&base_url, &put_opts)
         .map_err(|_| "สร้างคำขอ PUT ไม่สำเร็จ")?;
     let put_resp_val = JsFuture::from(win.fetch_with_request(&put_req))
         .await
