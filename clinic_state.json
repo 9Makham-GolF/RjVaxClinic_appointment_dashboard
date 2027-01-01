@@ -1,6 +1,6 @@
 {
   "version": "3.7.2",
-  "updatedAt": "2027-01-02T04:47:33+07:00",
+  "updatedAt": "2027-01-02T05:46:19+07:00",
   "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี",
   "balanceMode": "max_2",
   "adhocOpenDates": [],
@@ -16,6 +16,30 @@
   "modifiedHolidays": [],
   "deletedHolidays": [],
   "holidayLogs": [
+    {
+      "timestamp": "2027-01-02T05:46:19+07:00",
+      "actor": "admin",
+      "action": "LOGIN_PASSKEY",
+      "detail": "เข้าสู่ระบบ Admin ด้วย Passkey: Admin_GolF"
+    },
+    {
+      "timestamp": "2027-01-02T05:30:53+07:00",
+      "actor": "admin",
+      "action": "LOGIN_PASSKEY",
+      "detail": "เข้าสู่ระบบ Admin ด้วย Passkey: Admin_GolF"
+    },
+    {
+      "timestamp": "2027-01-02T05:29:50+07:00",
+      "actor": "admin",
+      "action": "RENAME_PASSKEY",
+      "detail": "เปลี่ยนชื่ออุปกรณ์ Admin: Admin_GolF-P9Pro -> Admin_GolF"
+    },
+    {
+      "timestamp": "2027-01-02T05:29:31+07:00",
+      "actor": "admin",
+      "action": "LOGIN_PASSKEY",
+      "detail": "เข้าสู่ระบบ Admin ด้วย Passkey: Admin_GolF-P9Pro"
+    },
     {
       "timestamp": "2027-01-02T04:47:33+07:00",
       "actor": "admin",
@@ -193,13 +217,13 @@
     "passkeys": [
       {
         "id": "740qujPegTreGa-N0zdpTg",
-        "label": "Admin_GolF-P9Pro",
+        "label": "Admin_GolF",
         "createdAt": "2027-01-02T02:04:03+07:00",
         "publicKeySpki": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEnydbcYsdeyT2tNbn2PU76O0k7wm4vHzqNy3uVJ3srTkt3sdClXS1AgtQTwf5LyGbKc_ixdMdJAlJH6zLtLvZVA",
         "alg": -7,
         "enabled": true,
         "deviceInfo": "Android • Chrome",
-        "lastUsedAt": "2027-01-02T04:47:33+07:00"
+        "lastUsedAt": "2027-01-02T05:46:19+07:00"
       }
     ],
     "assistants": []
