@@ -1249,7 +1249,7 @@ pub fn SettingsView(
                                             ask_confirm.call(ConfirmRequest {
                                                 title: "ยืนยันการระงับสิทธิ์ผู้ช่วย".to_string(),
                                                 message: format!(
-                                                    "ต้องการระงับสิทธิ์บัญชีผู้ช่วย "{}" ({}) ชั่วคราวหรือไม่?",
+                                                    "ต้องการระงับสิทธิ์บัญชีผู้ช่วย \"{}\" ({}) ชั่วคราวหรือไม่?",
                                                     n_tog, uname
                                                 ),
                                                 confirm_label: "ยืนยันระงับสิทธิ์".to_string(),
@@ -1281,7 +1281,7 @@ pub fn SettingsView(
                                         ask_confirm.call(ConfirmRequest {
                                             title: "ยืนยันการลบบัญชีผู้ช่วย".to_string(),
                                             message: format!(
-                                                "ต้องการลบบัญชีผู้ช่วย "{}" ({}) ออกจากระบบถาวรหรือไม่?",
+                                                "ต้องการลบบัญชีผู้ช่วย \"{}\" ({}) ออกจากระบบถาวรหรือไม่?",
                                                 n_del, u_del
                                             ),
                                             confirm_label: "ยืนยันลบ".to_string(),
@@ -1403,7 +1403,7 @@ pub fn SettingsView(
                                             ask_confirm.call(ConfirmRequest {
                                                 title: "ยืนยันการระงับสิทธิ์อุปกรณ์".to_string(),
                                                 message: format!(
-                                                    "ต้องการระงับสิทธิ์ Passkey ของอุปกรณ์ "{}" ชั่วคราวหรือไม่?",
+                                                    "ต้องการระงับสิทธิ์ Passkey ของอุปกรณ์ \"{}\" ชั่วคราวหรือไม่?",
                                                     lbl_tog
                                                 ),
                                                 confirm_label: "ยืนยันระงับสิทธิ์".to_string(),
@@ -1435,7 +1435,7 @@ pub fn SettingsView(
                                         ask_confirm.call(ConfirmRequest {
                                             title: "ยืนยันการถอนสิทธิ์อุปกรณ์".to_string(),
                                             message: format!(
-                                                "ต้องการถอนสิทธิ์ Passkey ของอุปกรณ์ "{}" ออกจากระบบถาวรหรือไม่?",
+                                                "ต้องการถอนสิทธิ์ Passkey ของอุปกรณ์ \"{}\" ออกจากระบบถาวรหรือไม่?",
                                                 lbl_del
                                             ),
                                             confirm_label: "ยืนยันถอนสิทธิ์".to_string(),

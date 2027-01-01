@@ -16,14 +16,6 @@ pub fn PasswordInput(
         autocomplete
     };
 
-    let show = move |ev: ev::PointerEvent| {
-        ev.prevent_default();
-        set_revealed.set(true);
-    };
-    let hide = move |_| {
-        set_revealed.set(false);
-    };
-
     view! {
         <div class="pw-input-wrap">
             <input
@@ -41,11 +33,14 @@ pub fn PasswordInput(
                 tabindex="-1"
                 title="กดค้างเพื่อดูข้อความ ปล่อยเพื่อซ่อน"
                 aria-label="กดค้างเพื่อดูข้อความ ปล่อยเพื่อซ่อน"
-                on:pointerdown=show
-                on:pointerup=hide
-                on:pointerleave=hide
-                on:pointercancel=hide
-                on:blur=hide
+                on:pointerdown=move |ev| {
+                    ev.prevent_default();
+                    set_revealed.set(true);
+                }
+                on:pointerup=move |_| set_revealed.set(false)
+                on:pointerleave=move |_| set_revealed.set(false)
+                on:pointercancel=move |_| set_revealed.set(false)
+                on:blur=move |_| set_revealed.set(false)
                 on:contextmenu=move |ev| ev.prevent_default()
             >
                 {move || if revealed.get() {
