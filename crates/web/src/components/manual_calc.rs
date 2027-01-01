@@ -58,6 +58,9 @@ pub fn ManualCalcView(state: ReadSignal<ClinicState>) -> impl IntoView {
         set_amount_text.set(next.to_string());
     };
 
+    let at_min = move || parse_amount() <= 0;
+    let at_max = move || parse_amount() >= 3650;
+
     let apply_preset = move |val: i32, u: CalcUnit| {
         set_amount_text.set(val.to_string());
         set_unit.set(u);
@@ -211,7 +214,7 @@ pub fn ManualCalcView(state: ReadSignal<ClinicState>) -> impl IntoView {
                                 type="button"
                                 class="calc-step-btn"
                                 aria-label="ลดจำนวน"
-                                disabled=move || parse_amount() <= 0
+                                disabled=at_min
                                 on:click=move |_| step_amount(-1)
                             >"−"</button>
                             <input
@@ -228,7 +231,7 @@ pub fn ManualCalcView(state: ReadSignal<ClinicState>) -> impl IntoView {
                                 type="button"
                                 class="calc-step-btn"
                                 aria-label="เพิ่มจำนวน"
-                                disabled=move || parse_amount() >= 3650
+                                disabled=at_max
                                 on:click=move |_| step_amount(1)
                             >"+"</button>
                         </div>

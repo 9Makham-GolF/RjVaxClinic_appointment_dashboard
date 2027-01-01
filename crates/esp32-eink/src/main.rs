@@ -1,4 +1,4 @@
-//! RJ.VaxClinic v4.3.0 — 100% Rust ESP32-S3 E-Ink Firmware
+//! RJ.VaxClinic v4.3.1 — 100% Rust ESP32-S3 E-Ink Firmware
 //! Refreshes daily at 15:05 ICT (5 minutes after GitHub Actions builds daily_note.bmp at 15:00 ICT).
 
 mod bmp;

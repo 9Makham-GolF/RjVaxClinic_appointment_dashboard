@@ -129,18 +129,19 @@ pub fn HolidaysView(
             </div>
 
             {move || can_edit().then(|| view! {
-                <div class="controls-row" style="margin-top: 12px; margin-bottom: 14px; padding: 12px; border-radius: 12px; background: var(--surface-subtle);">
-                    <div class="field">
-                        <label>"เลือกวันที่เปิดให้บริการเฉพาะกิจ"</label>
+                <div class="adhoc-add-box">
+                    <label class="calc-label" for="adhoc-open-date">"เลือกวันที่เปิดให้บริการเฉพาะกิจ"</label>
+                    <div class="adhoc-add-row">
                         <input
+                            id="adhoc-open-date"
                             type="date"
                             prop:value=new_adhoc_date
                             on:input=move |ev| set_new_adhoc_date.set(event_target_value(&ev))
                         />
+                        <button type="button" class="btn btn-primary adhoc-add-btn" on:click=add_adhoc>
+                            "+ เพิ่มวันเปิดเฉพาะกิจ"
+                        </button>
                     </div>
-                    <button class="btn btn-primary" on:click=add_adhoc>
-                        "+ เพิ่มวันเปิดเฉพาะกิจ"
-                    </button>
                 </div>
             })}
 

@@ -1,4 +1,4 @@
-/* RJ.VaxClinic 4.3.0 — Calm Medical UI (Desktop 5x1, Mobile 1x1 + Day/Week Nav, Alert Red Banner, A4 Print Top Whitespace) */
+/* RJ.VaxClinic 4.3.1 — Calm Medical UI (Desktop 5x1, Mobile 1x1 + Day/Week Nav, Alert Red Banner, A4 Print Top Whitespace) */
 :root {
   --bg: #F8FAFC;
   --surface: #FFFFFF;
@@ -1026,38 +1026,55 @@ tr.row-suspended td:nth-child(2) {
   color: var(--text-muted);
 }
 
-/* Desktop History Table column sizing */
-.log-table .log-col-time {
-  white-space: nowrap;
-  width: 1%;
-}
+/* Desktop History Table column sizing (strictly desktop >= 681px) */
+@media (min-width: 681px) {
+  .log-table .log-col-time {
+    white-space: nowrap;
+    width: 1%;
+  }
 
-.log-table .log-col-action {
-  white-space: nowrap;
-  width: 1%;
-}
+  .log-table .log-col-action {
+    white-space: nowrap;
+    width: 1%;
+  }
 
-.log-table .log-col-detail {
-  min-width: 220px;
-  line-height: 1.5;
-  word-break: break-word;
+  .log-table .log-col-detail {
+    min-width: 220px;
+    line-height: 1.5;
+    word-break: break-word;
+  }
 }
 
 /* =========================================================================
-   v4.3.0 UI Polish: Side-by-Side Calculator, Stepper, Prominent Expr,
-   Mobile Stacked Action Buttons & Zero-Overflow Mobile History Cards
+   v4.3.1 UI Polish: Equal-Height Side-by-Side Calculator, Single-Row Stepper
+   & Ad-Hoc Input, Stacked Mobile Action Buttons & Clean Mobile History Cards
    ========================================================================= */
 
-/* Desktop 2-column side-by-side layout for Manual Calculator tab */
+/* Desktop 2-column side-by-side layout with equal card height */
 .manual-calc-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
   gap: 18px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .manual-calc-grid > .card {
   margin-bottom: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.manual-calc-card .calc-section:last-child {
+  margin-top: auto;
+}
+
+.manual-ref-card .day-rows {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .manual-calc-grid .calc-keypad {
@@ -1068,6 +1085,10 @@ tr.row-suspended td:nth-child(2) {
   .manual-calc-grid {
     grid-template-columns: 1fr;
     gap: 16px;
+  }
+
+  .manual-calc-grid > .card {
+    height: auto;
   }
 }
 
@@ -1101,10 +1122,18 @@ tr.row-suspended td:nth-child(2) {
   line-height: 1.4;
 }
 
-/* Tactile (- | number | +) Stepper (hides native browser up/down arrows) */
+/* Single-line Amount Stepper (- | number | +) + Unit Pills */
+.calc-input-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .calc-stepper {
   display: inline-flex;
   align-items: stretch;
+  flex-shrink: 0;
   border: 1.5px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
@@ -1112,7 +1141,7 @@ tr.row-suspended td:nth-child(2) {
 }
 
 .calc-step-btn {
-  width: 40px;
+  width: 38px;
   border: none;
   background: var(--surface-subtle);
   color: var(--primary);
@@ -1137,13 +1166,13 @@ tr.row-suspended td:nth-child(2) {
 }
 
 .calc-stepper .calc-number-input {
-  width: 72px;
+  width: 64px;
   border: none;
   border-left: 1px solid var(--border);
   border-right: 1px solid var(--border);
   border-radius: 0;
-  padding: 7px 6px;
-  font-size: 18px;
+  padding: 7px 4px;
+  font-size: 17px;
   font-weight: 700;
   text-align: center;
   -moz-appearance: textfield;
@@ -1154,6 +1183,33 @@ tr.row-suspended td:nth-child(2) {
 .calc-stepper .calc-number-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
+}
+
+/* Single-line Ad-Hoc Open Date Add Box */
+.adhoc-add-box {
+  margin-top: 12px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+}
+
+.adhoc-add-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.adhoc-add-row input[type="date"] {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 240px;
+}
+
+.adhoc-add-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* Action buttons column (Passkey devices & Assistant Admins) */
@@ -1169,7 +1225,7 @@ tr.row-suspended td:nth-child(2) {
   gap: 6px;
 }
 
-/* Mobile-friendly History Tables & Stacked Action Buttons (<= 680px) */
+/* Mobile Responsive Overrides (<= 680px) */
 @media (max-width: 680px) {
   .calc-expr-base {
     font-size: 16.5px;
@@ -1178,6 +1234,50 @@ tr.row-suspended td:nth-child(2) {
   .calc-expr-delta {
     font-size: 14px;
     padding: 2px 10px;
+  }
+
+  /* Keep Stepper + Unit Pills on ONE horizontal line on mobile */
+  .calc-input-row {
+    gap: 6px;
+  }
+
+  .calc-step-btn {
+    width: 32px;
+    font-size: 18px;
+  }
+
+  .calc-stepper .calc-number-input {
+    width: 42px;
+    font-size: 15px;
+    padding: 6px 2px;
+  }
+
+  .calc-unit-group {
+    flex: 1 1 0;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    padding: 2px;
+  }
+
+  .calc-pill {
+    padding: 7px 2px;
+    font-size: 12.5px;
+    white-space: nowrap;
+    text-align: center;
+  }
+
+  /* Keep Ad-hoc Date Input + Button on ONE horizontal line on mobile */
+  .adhoc-add-row input[type="date"] {
+    max-width: none;
+    padding: 8px 8px;
+    font-size: 13.5px;
+  }
+
+  .adhoc-add-btn {
+    padding: 9px 11px;
+    font-size: 13px;
   }
 
   /* Stack Suspend & Revoke/Delete buttons vertically so they never overflow */
@@ -1197,7 +1297,7 @@ tr.row-suspended td:nth-child(2) {
     font-size: 12.5px;
   }
 
-  /* Zero-overflow mobile History Cards: Line 1 time, Line 2 full badge, Line 3 detail */
+  /* Clean Full-Width Mobile History Cards: Line 1 time, Line 2 badge, Line 3 detail */
   .log-table-scroll {
     max-height: 300px;
     overflow-x: hidden;
@@ -1241,7 +1341,10 @@ tr.row-suspended td:nth-child(2) {
     border-bottom: none;
   }
 
-  .log-table tbody td {
+  .log-table tbody td,
+  .log-table tbody td.log-col-time,
+  .log-table tbody td.log-col-action,
+  .log-table tbody td.log-col-detail {
     display: block;
     padding: 0;
     border: none;
@@ -1254,8 +1357,7 @@ tr.row-suspended td:nth-child(2) {
   .log-table tbody td.log-col-time {
     font-size: 11.5px;
     color: var(--text-muted);
-    white-space: normal;
-    word-break: break-word;
+    white-space: nowrap;
   }
 
   .log-table tbody td.log-col-action {
@@ -1281,6 +1383,7 @@ tr.row-suspended td:nth-child(2) {
   }
 
   .log-table tbody td.log-empty-row {
+    width: 100%;
     text-align: center;
     padding: 16px 8px;
   }
