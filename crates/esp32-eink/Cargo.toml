@@ -1,6 +1,6 @@
 [package]
 name = "rjvax-esp32-eink"
-version = "4.3.1"
+version = "4.4.0"
 edition = "2021"
 authors = ["Thanachat Lorphaiboon", "Thanwarat Sirichat"]
 

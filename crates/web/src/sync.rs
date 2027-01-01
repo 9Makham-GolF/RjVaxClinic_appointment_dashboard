@@ -80,7 +80,7 @@ pub fn auto_sync_if_configured(state: ClinicState, on_toast: Callback<String>) {
     let token = load_gh_token();
     if token.trim().is_empty() {
         on_toast.call(
-            "บันทึกในเครื่องนี้แล้ว (ยังไม่ได้ซิงค์ข้ามอุปกรณ์ — กรุณาใส่ GitHub PAT ในแท็บตั้งค่า)".to_string(),
+            "บันทึกในเครื่องนี้แล้ว (ยังไม่ได้ซิงค์ข้ามอุปกรณ์ - กรุณาใส่ GitHub PAT ในแท็บตั้งค่า)".to_string(),
         );
         return;
     }
@@ -161,7 +161,7 @@ pub async fn push_state_to_github(
     let put_resp: Response = put_resp_val.dyn_into().map_err(|_| "Response ผิดพลาด")?;
     if !put_resp.ok() {
         return Err(format!(
-            "ซิงค์ไม่สำเร็จ (HTTP {} — ตรวจสอบสิทธิ์ Contents: Write ของ Token)",
+            "ซิงค์ไม่สำเร็จ (HTTP {} - ตรวจสอบสิทธิ์ Contents: Write ของ Token)",
             put_resp.status()
         ));
     }
@@ -207,7 +207,7 @@ pub async fn trigger_eink_rebuild_workflow(
         Ok(())
     } else {
         Err(format!(
-            "สั่งอัปเดตไม่สำเร็จ (HTTP {} — ตรวจสอบว่า Token มีสิทธิ์ Actions: Read and write)",
+            "สั่งอัปเดตไม่สำเร็จ (HTTP {} - ตรวจสอบว่า Token มีสิทธิ์ Actions: Read and write)",
             resp.status()
         ))
     }

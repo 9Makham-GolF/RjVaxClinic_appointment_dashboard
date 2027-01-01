@@ -1,4 +1,4 @@
-/* RJ.VaxClinic 4.3.1 — Calm Medical UI (Desktop 5x1, Mobile 1x1 + Day/Week Nav, Alert Red Banner, A4 Print Top Whitespace) */
+/* RJ.VaxClinic 4.4.0 — Calm Medical UI (Desktop 5x1, Mobile 1x1 + Day/Week Nav, Alert Red Banner, A4 Print Top Whitespace) */
 :root {
   --bg: #F8FAFC;
   --surface: #FFFFFF;
@@ -787,8 +787,8 @@ tbody tr:last-child td { border-bottom: none; }
     background: #FFFFFF !important;
     color: #000000 !important;
     font-size: 11pt !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .no-print,
@@ -820,7 +820,7 @@ tbody tr:last-child td { border-bottom: none; }
     gap: 10px;
     margin-bottom: 8px;
     padding-bottom: 6px;
-    border-bottom: 2px solid #BE185D;
+    border-bottom: 2.5px solid #000000 !important;
   }
 
   .print-logo {
@@ -832,19 +832,21 @@ tbody tr:last-child td { border-bottom: none; }
   .print-only-header h1 {
     margin: 0;
     font-size: 13.5pt;
-    color: #BE185D;
+    color: #000000 !important;
+    font-weight: 800;
   }
 
   .print-only-header p {
     margin: 2px 0 0;
     font-size: 10pt;
-    color: #334155;
+    color: #1E293B !important;
+    font-weight: 600;
   }
 
   .weekly-grid-5x1 {
     display: grid !important;
     grid-template-columns: repeat(2, 1fr) !important;
-    gap: 7px !important;
+    gap: 8px !important;
     margin-bottom: 0 !important;
   }
 
@@ -853,24 +855,53 @@ tbody tr:last-child td { border-bottom: none; }
     display: flex !important;
   }
 
+  /* High-contrast monochrome card frame */
   .day-card {
     box-shadow: none !important;
-    border: 1.2px solid #94A3B8 !important;
-    border-radius: 8px !important;
+    border: 1.6px solid #000000 !important;
+    border-radius: 7px !important;
+    overflow: hidden !important;
     break-inside: avoid;
     page-break-inside: avoid;
+    background: #FFFFFF !important;
   }
 
   .day-card-today {
-    border-color: #BE185D !important;
+    border-width: 2.2px !important;
+    border-color: #000000 !important;
   }
 
+  /* Solid dark header bar so each day pops clearly in B&W */
   .day-card-header {
     padding: 5px 10px !important;
+    background: #111111 !important;
+    color: #FFFFFF !important;
+    border-bottom: 1.5px solid #000000 !important;
   }
 
   .day-card-title {
     font-size: 11.5pt !important;
+    font-weight: 800 !important;
+    color: #FFFFFF !important;
+  }
+
+  .day-card-header .badge,
+  .day-card-header .day-status {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    border: 1px solid #000000 !important;
+    font-weight: 700 !important;
+    font-size: 8.5pt !important;
+    padding: 1px 6px !important;
+  }
+
+  .day-card.note-card .day-card-header {
+    background: #E2E8F0 !important;
+    color: #000000 !important;
+  }
+
+  .day-card.note-card .day-card-title {
+    color: #000000 !important;
   }
 
   .day-rows {
@@ -880,21 +911,63 @@ tbody tr:last-child td { border-bottom: none; }
 
   .vax-row {
     padding: 2.8px 7px !important;
-    border-radius: 4px !important;
+    border-radius: 3px !important;
+    color: #000000 !important;
+  }
+
+  /* Group 1 (1-6 months): clean white with crisp divider */
+  .vax-row-month {
+    background: #FFFFFF !important;
+    border-bottom: 0.75px solid #CBD5E1 !important;
+  }
+
+  /* Group 2 (Follow-up 1 & 2): bold shaded gray band + thick black left bar */
+  .vax-row-followup {
+    background: #E2E8F0 !important;
+    border-left: 4.5px solid #000000 !important;
+    border-top: 1px solid #334155 !important;
+    border-bottom: 1px solid #334155 !important;
+  }
+
+  .vax-row-followup .vax-label {
+    font-weight: 800 !important;
+    color: #000000 !important;
+  }
+
+  /* Group 3 (7 days / 7 months / 1 year): dashed divider + mid-gray accent */
+  .vax-row-extra {
+    background: #F8FAFC !important;
+    border-left: 2.5px solid #64748B !important;
+    border-bottom: 0.75px dashed #94A3B8 !important;
   }
 
   .vax-row-month .vax-label,
   .vax-row-followup .vax-label,
   .vax-date {
     font-size: 10.5pt !important;
+    color: #000000 !important;
   }
 
   .vax-row-extra .vax-label {
     font-size: 9.8pt !important;
+    color: #1E293B !important;
+    font-weight: 600 !important;
+  }
+
+  /* Shifted dates: bold outlined box so nurses spot shifts instantly in B&W */
+  .vax-date-shifted {
+    color: #000000 !important;
+    font-weight: 800 !important;
+    border: 1.2px solid #000000 !important;
+    border-radius: 4px !important;
+    padding: 0 4px !important;
+    background: #FFFFFF !important;
   }
 
   .vax-shift {
     font-size: 8.5pt !important;
+    font-weight: 800 !important;
+    color: #000000 !important;
   }
 
   .note-print-area {
@@ -912,13 +985,14 @@ tbody tr:last-child td { border-bottom: none; }
   }
 
   .note-line {
-    border-bottom: 1px dotted #94A3B8;
+    border-bottom: 1px dashed #475569 !important;
     height: 22px;
   }
 
   .footer {
     margin-top: 6px !important;
     font-size: 8.5pt !important;
+    color: #1E293B !important;
   }
 }
 
@@ -1046,7 +1120,7 @@ tr.row-suspended td:nth-child(2) {
 }
 
 /* =========================================================================
-   v4.3.1 UI Polish: Equal-Height Side-by-Side Calculator, Single-Row Stepper
+   v4.4.0 UI Polish: Equal-Height Side-by-Side Calculator, Single-Row Stepper
    & Ad-Hoc Input, Stacked Mobile Action Buttons & Clean Mobile History Cards
    ========================================================================= */
 
@@ -1386,5 +1460,204 @@ tr.row-suspended td:nth-child(2) {
     width: 100%;
     text-align: center;
     padding: 16px 8px;
+  }
+}
+
+/* =========================================================================
+   v4.4.0 Components: Press-and-Hold Password Eye, Inline Pencil Rename,
+   Mobile Entity Button Cards & Detail/Manage Pop-ups
+   ========================================================================= */
+.pw-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.pw-input-wrap input {
+  width: 100%;
+  padding-right: 42px;
+}
+
+.pw-eye-btn {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.pw-eye-btn:hover,
+.pw-eye-btn.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.name-edit-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.btn-icon-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.btn-icon-edit:hover {
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+
+/* Modal stacking order: Detail Modal (1000) < Rename Modal (1100) < Confirm Modal (1200) */
+.modal-layer-top {
+  z-index: 1100;
+}
+
+.modal-layer-confirm {
+  z-index: 1200;
+}
+
+/* Desktop vs Mobile Entity List visibility */
+.mobile-entity-list {
+  display: none;
+}
+
+.detail-meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 16px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.detail-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+  flex-wrap: wrap;
+}
+
+.modal-action-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modal-action-stack .btn {
+  width: 100%;
+  justify-content: center;
+  text-align: center;
+}
+
+@media (max-width: 680px) {
+  .desktop-only-table {
+    display: none !important;
+  }
+
+  .mobile-entity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .mobile-entity-empty {
+    text-align: center;
+    padding: 16px 10px;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    font-size: 13.5px;
+  }
+
+  .mobile-entity-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.12s ease, background 0.12s ease;
+  }
+
+  .mobile-entity-btn:hover,
+  .mobile-entity-btn:active {
+    border-color: var(--primary-border);
+    background: var(--primary-soft);
+  }
+
+  .mobile-entity-btn.suspended {
+    opacity: 0.72;
+    background: var(--surface-subtle);
+  }
+
+  .mobile-entity-main {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .mobile-entity-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    word-break: break-word;
+  }
+
+  .mobile-entity-sub {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    word-break: break-word;
+  }
+
+  .mobile-entity-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .mobile-entity-chevron {
+    font-size: 20px;
+    line-height: 1;
+    color: var(--text-muted);
+    font-weight: 700;
   }
 }

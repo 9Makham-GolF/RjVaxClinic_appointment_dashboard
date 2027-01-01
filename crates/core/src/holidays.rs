@@ -268,7 +268,7 @@ pub fn resolve_web_default_date(
         let next_monday = today + Duration::days(days_to_next_monday as i64);
         let target = next_open_working_day(next_monday, state);
         let msg = format!(
-            "หลัง 15:00 น. ของวันทำงานสุดท้ายของสัปดาห์ — แสดงสัปดาห์หน้าอัตโนมัติ ({})",
+            "หลัง 15:00 น. ของวันทำงานสุดท้ายของสัปดาห์ - แสดงสัปดาห์หน้าอัตโนมัติ ({})",
             format_thai_date(target)
         );
         return (target, true, Some(msg));
@@ -277,7 +277,7 @@ pub fn resolve_web_default_date(
     if is_closed_day(today, state).0 {
         let target = next_open_working_day(today, state);
         let msg = format!(
-            "วันนี้คลินิกปิดทำการ — แสดงวันทำการถัดไปอัตโนมัติ ({})",
+            "วันนี้คลินิกปิดทำการ - แสดงวันทำการถัดไปอัตโนมัติ ({})",
             format_thai_date(target)
         );
         return (target, false, Some(msg));

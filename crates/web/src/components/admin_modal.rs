@@ -1,3 +1,4 @@
+use crate::components::password_input::PasswordInput;
 use crate::storage::{
     load_rate_limiter, now_unix_secs, save_rate_limiter, save_state, set_auth_session, AuthSession,
 };
@@ -228,7 +229,7 @@ pub fn AdminModal(
                         set_error_msg.set(None);
                         set_open.set(false);
                         on_toast.call(format!(
-                            "เข้าสู่ระบบผู้ช่วยผู้ดูแลระบบ ({dname}) สำเร็จ — จัดการวันหยุดและวันเปิดเฉพาะกิจได้"
+                            "เข้าสู่ระบบผู้ช่วยผู้ดูแลระบบ ({dname}) สำเร็จ - จัดการวันหยุดและวันเปิดเฉพาะกิจได้"
                         ));
                     } else {
                         limiter.record_failure(now_secs);
@@ -289,12 +290,11 @@ pub fn AdminModal(
 
                             <div class="field" style="margin-bottom: 12px;">
                                 <label>"รหัสผ่าน"</label>
-                                <input
-                                    type="password"
-                                    autocomplete="current-password"
+                                <PasswordInput
+                                    value=password
+                                    on_input=Callback::new(move |v| set_password.set(v))
                                     placeholder="กรอกรหัสผ่าน"
-                                    prop:value=password
-                                    on:input=move |ev| set_password.set(event_target_value(&ev))
+                                    autocomplete="current-password"
                                 />
                             </div>
 

@@ -127,7 +127,7 @@ pub struct ClinicState {
 impl Default for ClinicState {
     fn default() -> Self {
         Self {
-            version: "4.3.1".to_string(),
+            version: "4.4.0".to_string(),
             updated_at: "2027-01-01T15:00:00+07:00".to_string(),
             clinic: DEFAULT_CLINIC_NAME.to_string(),
             balance_mode: "max_2".to_string(),
@@ -581,6 +581,64 @@ impl ClinicState {
             };
             self.push_log(timestamp, "admin", "REMOVE_ASSISTANT", detail);
         }
+    }
+
+    pub fn rename_passkey(
+        &mut self,
+        id: &str,
+        new_label: &str,
+        timestamp: String,
+    ) -> Result<(), &'static str> {
+        let clean = sanitize_label(new_label, 60)?;
+        let mut old_label = None;
+        for p in &mut self.admin_auth.passkeys {
+            if p.id == id {
+                old_label = Some(p.label.clone());
+                p.label = clean.clone();
+                break;
+            }
+        }
+        let Some(prev) = old_label else {
+            return Err("ไม่พบอุปกรณ์ที่ต้องการแก้ไขชื่อ");
+        };
+        if prev != clean {
+            self.push_log(
+                timestamp,
+                "admin",
+                "RENAME_PASSKEY",
+                format!("เปลี่ยนชื่ออุปกรณ์ Admin: {prev} -> {clean}"),
+            );
+        }
+        Ok(())
+    }
+
+    pub fn rename_assistant(
+        &mut self,
+        username: &str,
+        new_display_name: &str,
+        timestamp: String,
+    ) -> Result<(), &'static str> {
+        let clean = sanitize_label(new_display_name, 60)?;
+        let mut old_name = None;
+        for a in &mut self.admin_auth.assistants {
+            if a.username == username {
+                old_name = Some(a.display_name.clone());
+                a.display_name = clean.clone();
+                break;
+            }
+        }
+        let Some(prev) = old_name else {
+            return Err("ไม่พบบัญชีผู้ช่วยที่ต้องการแก้ไขชื่อ");
+        };
+        if prev != clean {
+            self.push_log(
+                timestamp,
+                "admin",
+                "RENAME_ASSISTANT",
+                format!("เปลี่ยนชื่อผู้ช่วย ({username}): {prev} -> {clean}"),
+            );
+        }
+        Ok(())
     }
 
     pub fn record_assistant_login(&mut self, username: &str, timestamp: String) {
