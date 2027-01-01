@@ -1,6 +1,6 @@
 {
   "version": "3.7.2",
-  "updatedAt": "2027-01-02T02:03:08+07:00",
+  "updatedAt": "2027-01-02T02:03:31+07:00",
   "clinic": "คลินิกวัคซีนผู้ใหญ่ครบวงจร โรงพยาบาลราชวิถี",
   "balanceMode": "max_2",
   "adhocOpenDates": [],
@@ -15,6 +15,12 @@
   "modifiedHolidays": [],
   "deletedHolidays": [],
   "holidayLogs": [
+    {
+      "timestamp": "2027-01-02T02:03:31+07:00",
+      "actor": "admin",
+      "action": "REMOVE_PASSKEY",
+      "detail": "ถอนสิทธิ์อุปกรณ์ Admin (Passkey): อุปกรณ์ Admin (Passkey / Biometrics)"
+    },
     {
       "timestamp": "2027-01-02T02:03:08+07:00",
       "actor": "admin",
@@ -57,17 +63,6 @@
     "passwordHash": "ab7ac7538d39134ea0e5ad4456fb1475223ce29d3968a1d876ca6f2a843b3dfc",
     "totpEnabled": true,
     "totpSecretBase32": "GIQD37OZ3GFKMDV5IBL6GMW5DAITZ6IK",
-    "passkeys": [
-      {
-        "id": "eS7DAKNEyDnVsuH5syBwsg",
-        "label": "อุปกรณ์ Admin (Passkey / Biometrics)",
-        "createdAt": "2027-01-01T18:58:26+07:00",
-        "publicKeySpki": "",
-        "alg": 0,
-        "enabled": true,
-        "deviceInfo": "",
-        "lastUsedAt": "2027-01-02T02:03:08+07:00"
-      }
-    ]
+    "passkeys": []
   }
 }
