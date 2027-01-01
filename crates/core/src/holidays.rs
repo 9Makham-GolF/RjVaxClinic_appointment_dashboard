@@ -293,13 +293,13 @@ pub fn resolve_eink_display_date(
     today: NaiveDate,
     hour_ict: u32,
     state: &ClinicState,
-) -> NaiveDate {
+) -> (NaiveDate, bool) {
     if hour_ict >= 15 {
-        next_open_working_day(today + Duration::days(1), state)
+        (next_open_working_day(today + Duration::days(1), state), true)
     } else if is_closed_day(today, state).0 {
-        next_open_working_day(today, state)
+        (next_open_working_day(today, state), true)
     } else {
-        today
+        (today, false)
     }
 }
 
@@ -392,6 +392,19 @@ mod tests {
         let (closed, reason) = is_closed_day(d, &state);
         assert!(closed);
         assert_eq!(reason.as_deref(), Some("วันหยุดพิเศษตามมติ ครม."));
+    }
+
+    #[test]
+    fn eink_after_15_switches_to_next_open_day() {
+        let state = ClinicState::default();
+        let tue = NaiveDate::from_ymd_opt(2026, 6, 2).unwrap();
+        let (before, is_next_before) = resolve_eink_display_date(tue, 10, &state);
+        assert_eq!(before, tue);
+        assert!(!is_next_before);
+
+        let (after, is_next_after) = resolve_eink_display_date(tue, 15, &state);
+        assert_eq!(after, NaiveDate::from_ymd_opt(2026, 6, 4).unwrap());
+        assert!(is_next_after);
     }
 
     #[test]
