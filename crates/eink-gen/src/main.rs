@@ -123,9 +123,7 @@ impl Canvas {
             for x in 0..WIDTH {
                 out.extend_from_slice(&self.pixels[y * WIDTH + x].bgr());
             }
-            for _ in 0..pad {
-                out.push(0);
-            }
+            out.resize(out.len() + pad, 0);
         }
         out
     }
