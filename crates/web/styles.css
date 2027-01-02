@@ -1,4 +1,4 @@
-/* RJ.VaxClinic 4.6.0 — Calm Medical UI (Desktop 5x1, Mobile 1x1 + Day/Week Nav, Alert Red Banner, A4 Print Top Whitespace) */
+/* RJ.VaxClinic 4.6.1 — Calm Medical UI (Desktop 5x1, Mobile 1x1 + Day/Week Nav, Alert Red Banner, A4 Print Top Whitespace) */
 :root {
   --bg: #F8FAFC;
   --surface: #FFFFFF;
@@ -1130,7 +1130,7 @@ tr.row-suspended td:nth-child(2) {
 }
 
 /* =========================================================================
-   v4.6.0 UI Polish: Equal-Height Side-by-Side Calculator, Single-Row Stepper
+   v4.6.1 UI Polish: Equal-Height Side-by-Side Calculator, Single-Row Stepper
    & Ad-Hoc Input, Stacked Mobile Action Buttons & Clean Mobile History Cards
    ========================================================================= */
 
@@ -1474,7 +1474,7 @@ tr.row-suspended td:nth-child(2) {
 }
 
 /* =========================================================================
-   v4.6.0 Components: Press-and-Hold Password Eye, Inline Pencil Rename,
+   v4.6.1 Components: Press-and-Hold Password Eye, Inline Pencil Rename,
    Mobile Entity Button Cards & Detail/Manage Pop-ups
    ========================================================================= */
 .pw-input-wrap {

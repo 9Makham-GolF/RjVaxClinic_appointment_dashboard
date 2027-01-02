@@ -1,4 +1,4 @@
-# นโยบายความปลอดภัยไซเบอร์ (RJ.VaxClinic v4.6.0)
+# นโยบายความปลอดภัยไซเบอร์ (RJ.VaxClinic v4.6.1)
 
 ## 1. ความปลอดภัยระดับโค้ดและหน่วยความจำ
 - **Rust Memory-Safe (`#![forbid(unsafe_code)]`)** บังคับใช้ใน `rjvax-core`, `rjvax-eink-gen` และ `rjvax-holiday-sync`
@@ -21,12 +21,12 @@
 - ตรวจสอบความถูกต้องของ BMP Header และขนาดไฟล์ (`400×300`) ก่อนเขียนลงหน่วยความจำจอ E-Ink
 - ไฟล์รหัสผ่าน Wi-Fi (`crates/esp32-eink/cfg.toml`) ถูกกันไว้ใน `.gitignore` เพื่อป้องกันการหลุดขึ้น Repository
 
-### บทบาทผู้ช่วยผู้ดูแลระบบ (Assistant Admin — v4.6.0)
+### บทบาทผู้ช่วยผู้ดูแลระบบ (Assistant Admin — v4.6.1)
 - **Least Privilege**: บัญชีผู้ช่วยสามารถเข้าสู่ระบบด้วยชื่อผู้ใช้และรหัสผ่าน (เก็บแบบ Salted SHA-256) และมีสิทธิ์เฉพาะการเพิ่ม/ระงับ/เปิดใช้วันหยุดและวันเปิดให้บริการเฉพาะกิจเท่านั้น ไม่สามารถเข้าถึงการจัดการอุปกรณ์ Passkey, 2FA, GitHub PAT, โหมดเกลี่ยนัด หรือการจัดการบัญชีผู้ช่วยอื่น
 - **Destructive Action Confirmation**: ทุกการระงับ ลบ ถอนสิทธิ์อุปกรณ์ ปิด 2FA หรือล้าง Token ต้องผ่านหน้าต่างยืนยันซ้ำ (Confirmation Modal) ก่อนดำเนินการ และบันทึก Audit Log ระบุชื่อผู้ทำรายการทุกครั้ง
 
-### การยกระดับการเข้ารหัสและหัวข้อ CSP (v4.6.0)
+### การยกระดับการเข้ารหัสและหัวข้อ CSP (v4.6.1)
 - **Key-Stretched Password Hashing (`v2$`)**: รหัสผ่านใหม่ของ Admin และบัญชีผู้ช่วยทั้งหมดถูกแฮชใน Rust ด้วย **60,000-round Iterated Salted SHA-256** (`v2$...`) เพื่อต้านทานการเดารหัสผ่านแบบ Offline Brute-Force แม้ไฟล์ `clinic_state.json` จะอยู่บน Public Repository โดยยังคงตรวจสอบแฮช `v1` เดิมได้อย่างต่อเนื่องไม่กระทบข้อมูลจริง
 - **Constant-Time Verification**: ใช้การเปรียบเทียบระดับไบต์แบบ Constant-Time (`constant_time_eq`) ทั้งใน `verify_password` และ `verify_totp_with_step` พร้อมจำกัดความยาวรหัสผ่านไม่เกิน 128 ตัวอักษรเพื่อป้องกัน DoS
 - **Hardened CSP**: เพิ่ม `worker-src 'self'`, `manifest-src 'self'`, และ `upgrade-insecure-requests` ใน `index.html`
-- **Per-Assistant Passkey Isolation (v4.6.0)**: อุปกรณ์ Biometrics ของผู้ช่วยแต่ละคนเก็บ Public Key (`public_key_spki`) แยกใน `AssistantUser.passkeys` ป้องกันการใช้ Credential ID ซ้ำข้ามบัญชี และตรวจสอบสิทธิ์ตามเจ้าของ Credential ID อย่างเข้มงวด (Passkey ของผู้ช่วยไม่สามารถยกระดับสิทธิ์เป็น Admin ได้ และถูกบล็อกทันทีหาก Admin ระงับบัญชีหรือล้าง Biometrics)
+- **Per-Assistant Passkey Isolation (v4.6.1)**: อุปกรณ์ Biometrics ของผู้ช่วยแต่ละคนเก็บ Public Key (`public_key_spki`) แยกใน `AssistantUser.passkeys` ป้องกันการใช้ Credential ID ซ้ำข้ามบัญชี และตรวจสอบสิทธิ์ตามเจ้าของ Credential ID อย่างเข้มงวด (Passkey ของผู้ช่วยไม่สามารถยกระดับสิทธิ์เป็น Admin ได้ และถูกบล็อกทันทีหาก Admin ระงับบัญชีหรือล้าง Biometrics)

@@ -1,16 +1,17 @@
 #![forbid(unsafe_code)]
 //! Pure-Rust Thai E-Ink generator for Waveshare 4.2" 3-Color E-Ink (400x300 BMP).
-//! v4.6.0 Bezel-Safe & Loopless Typography Edition:
-//! - 4-side safe bezel margin (10px left/right, 8px top/bottom) so plastic/3D cases never clip UI
-//! - Loopless IBM Plex Sans Thai (Bold / SemiBold / Medium) for razor-sharp 1-bit E-Ink legibility
-//! - Rounded Red header banner + framed Red Follow-Up highlight box + subtle Group-3 accent
+//! v4.6.1 Full-Bleed Halftone & Compact Typography Edition:
+//! - Full-bleed top Red header & edge-to-edge Light Red / Light Gray halftone bands
+//! - Safe text inset on all 4 sides (14px L/R, 10px T/B) so case bezels never clip text
+//! - Compact labels (1M/2M/3M/6M, ติดตาม 1/2, 7D/7M/1Y) & 2-digit Thai year (70)
+//! - IBM Plex Sans Thai (22px header / 20px rows) with 1px white halo over halftone bands
 
 use chrono::{FixedOffset, Timelike, Utc};
 use cosmic_text::{
     Attrs, Buffer, Color as CtColor, Family, FontSystem, Metrics, Shaping, SwashCache, Weight,
 };
 use rjvax_core::{
-    calculate_appointments, format_thai_date, resolve_eink_display_date, ClinicState,
+    calculate_appointments, format_thai_date_short, resolve_eink_display_date, ClinicState,
     IntervalGroup,
 };
 use std::env;
@@ -19,11 +20,7 @@ use std::path::Path;
 
 const WIDTH: usize = 400;
 const HEIGHT: usize = 300;
-
-// Safe bezel margins for 3D-printed / plastic Waveshare 4.2" enclosures
-const MARGIN_X: usize = 10;
-const MARGIN_Y: usize = 8;
-const INNER_W: usize = WIDTH - MARGIN_X * 2; // 380px
+const TEXT_PAD_X: i32 = 14;
 
 #[derive(Clone, Copy)]
 enum Ink {
@@ -67,25 +64,13 @@ impl Canvas {
         }
     }
 
-    /// Draws a crisp integer rounded rectangle (radius 4px) for modern E-Ink polish.
-    fn fill_rounded_rect(&mut self, x0: usize, y0: usize, w: usize, h: usize, r: usize, ink: Ink) {
-        let r = r.min(w / 2).min(h / 2);
-        for dy in 0..h {
-            let inset = if dy < r {
-                let d = r - dy;
-                (r as f32 - ((r * r - d * d) as f32).sqrt()).ceil() as usize
-            } else if dy >= h - r {
-                let d = dy - (h - r) + 1;
-                (r as f32 - ((r * r - d * d) as f32).sqrt()).ceil() as usize
-            } else {
-                0
-            };
-            let start_x = x0 + inset;
-            let end_x = (x0 + w).saturating_sub(inset).min(WIDTH);
-            let py = y0 + dy;
-            if py < HEIGHT {
-                for x in start_x..end_x {
-                    self.pixels[py * WIDTH + x] = ink;
+    /// Ordered diamond halftone stipple (~12.5% ink density) for true 3-color E-Ink
+    /// Light Red and Light Gray shading — decoded pixel-for-pixel by ESP32-S3 BMP firmware.
+    fn fill_stipple(&mut self, x0: usize, y0: usize, w: usize, h: usize, ink: Ink) {
+        for y in y0..(y0 + h).min(HEIGHT) {
+            for x in x0..(x0 + w).min(WIDTH) {
+                if (x % 4 == 0 && y % 4 == 0) || (x % 4 == 2 && y % 4 == 2) {
+                    self.pixels[y * WIDTH + x] = ink;
                 }
             }
         }
@@ -94,14 +79,6 @@ impl Canvas {
     fn draw_hline(&mut self, x0: usize, y: usize, w: usize, ink: Ink) {
         if y < HEIGHT {
             for x in x0..(x0 + w).min(WIDTH) {
-                self.pixels[y * WIDTH + x] = ink;
-            }
-        }
-    }
-
-    fn draw_vline(&mut self, x: usize, y0: usize, h: usize, ink: Ink) {
-        if x < WIDTH {
-            for y in y0..(y0 + h).min(HEIGHT) {
                 self.pixels[y * WIDTH + x] = ink;
             }
         }
@@ -160,6 +137,25 @@ enum TextAlign {
     Right(i32),
 }
 
+fn short_eink_label(label: &str) -> String {
+    match label {
+        "1 เดือน" => "1M".to_string(),
+        "2 เดือน" => "2M".to_string(),
+        "3 เดือน" => "3M".to_string(),
+        "6 เดือน" => "6M".to_string(),
+        "ติดตามครั้ง 1" => "ติดตาม 1".to_string(),
+        "ติดตามครั้ง 2" => "ติดตาม 2".to_string(),
+        "7 วัน" => "7D".to_string(),
+        "7 เดือน" => "7M".to_string(),
+        "1 ปี" => "1Y".to_string(),
+        other => other
+            .replace(" วัน", "D")
+            .replace(" เดือน", "M")
+            .replace(" ปี", "Y")
+            .replace("ติดตามครั้ง ", "ติดตาม "),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn draw_text(
     canvas: &mut Canvas,
@@ -174,6 +170,7 @@ fn draw_text(
     ink: Ink,
     weight: Weight,
     alpha_threshold: u8,
+    white_halo: bool,
 ) {
     let mut buffer = Buffer::new(
         font_system,
@@ -202,6 +199,7 @@ fn draw_text(
         TextAlign::Right(rx) => rx - text_w.round() as i32,
     };
 
+    let mut pts: Vec<(i32, i32)> = Vec::new();
     buffer.draw(
         font_system,
         swash_cache,
@@ -210,12 +208,29 @@ fn draw_text(
             if color.a() >= alpha_threshold {
                 for dy in 0..(h as i32) {
                     for dx in 0..(w as i32) {
-                        canvas.set(x_origin + gx + dx, y_top + gy + dy, ink);
+                        pts.push((x_origin + gx + dx, y_top + gy + dy));
                     }
                 }
             }
         },
     );
+
+    // Optional 1px white knockout halo keeps text crisp over Light Red / Light Gray stipple
+    if white_halo {
+        for &(px, py) in &pts {
+            for oy in -1..=1 {
+                for ox in -1..=1 {
+                    if ox != 0 || oy != 0 {
+                        canvas.set(px + ox, py + oy, Ink::White);
+                    }
+                }
+            }
+        }
+    }
+
+    for &(px, py) in &pts {
+        canvas.set(px, py, ink);
+    }
 }
 
 fn load_font_if_exists(font_system: &mut FontSystem, path: &str) -> bool {
@@ -253,7 +268,6 @@ fn main() {
     let family_name = if loaded_primary && font_path.contains("IBMPlexSansThai") {
         "IBM Plex Sans Thai"
     } else {
-        // Fallback to Sarabun if IBM Plex Sans Thai is not supplied
         if !loaded_primary {
             load_font_if_exists(&mut font_system, "crates/eink-gen/fonts/Sarabun-Bold.ttf");
             load_font_if_exists(&mut font_system, "crates/eink-gen/fonts/Sarabun-SemiBold.ttf");
@@ -272,40 +286,39 @@ fn main() {
 
     let mut canvas = Canvas::new();
 
-    // 1. Bezel-Safe Rounded Red Header Pill (x: 10..390, y: 8..44, h: 36px)
-    let header_h = 36usize;
-    canvas.fill_rounded_rect(MARGIN_X, MARGIN_Y, INNER_W, header_h, 5, Ink::Red);
+    // 1. Full-Bleed Top Red Header (x: 0..400, y: 0..44) with safe 10px top text clearance
+    canvas.fill_rect(0, 0, WIDTH, 44, Ink::Red);
 
-    let header_date = format_thai_date(target_base);
+    let header_date = format_thai_date_short(target_base);
     draw_text(
         &mut canvas,
         &mut font_system,
         &mut swash_cache,
         family_name,
         &header_date,
-        21,
+        22,
         28,
-        (MARGIN_Y + 4) as i32,
+        10,
         TextAlign::Center((WIDTH / 2) as i32),
         Ink::White,
         Weight::BOLD,
-        128,
+        126,
+        false,
     );
 
-    // 2. Bezel-Safe 9-Row Schedule (y: 49..292, leaving 8px bottom margin & 10px L/R margin)
-    //    Row pitch: 25px for Group 1 & 3, 27px inside Red Follow-Up highlight box
-    let row_tops: [i32; 9] = [50, 75, 100, 125, 156, 183, 214, 239, 264];
+    // 2. Full-Width Color Bands (x: 0..400)
+    //    - Group 1 (1M, 2M, 3M, 6M): Clean White (y: 44..148)
+    //    - Group 2 (ติดตาม 1, ติดตาม 2): Full-width Light Red stipple (y: 148..206)
+    //    - Group 3 (7D, 7M, 1Y): Full-width Light Gray stipple to bottom (y: 206..300)
+    canvas.fill_stipple(0, 148, WIDTH, 58, Ink::Red);
+    canvas.draw_hline(0, 148, WIDTH, Ink::Red);
+    canvas.draw_hline(0, 205, WIDTH, Ink::Red);
 
-    // Framed Red highlight box strictly for Follow-Up rows (ติดตามครั้ง 1 & 2)
-    let fu_y = 152usize;
-    let fu_h = 58usize;
-    canvas.fill_rect(MARGIN_X, fu_y, 5, fu_h, Ink::Red);
-    canvas.draw_hline(MARGIN_X, fu_y, INNER_W, Ink::Red);
-    canvas.draw_hline(MARGIN_X, fu_y + fu_h - 1, INNER_W, Ink::Red);
-    canvas.draw_vline(MARGIN_X + INNER_W - 1, fu_y, fu_h, Ink::Red);
+    canvas.fill_stipple(0, 206, WIDTH, HEIGHT - 206, Ink::Black);
+    canvas.draw_hline(0, 206, WIDTH, Ink::Black);
 
-    // Subtle crisp Black left accent bar for Group 3 (7 วัน / 7 เดือน / 1 ปี)
-    canvas.fill_rect(MARGIN_X, 214, 3, 75, Ink::Black);
+    // 3. 9-Row Schedule with 14px L/R and 10px Bottom safe bezel clearance for text
+    let row_tops: [i32; 9] = [46, 72, 98, 124, 151, 179, 210, 237, 264];
 
     for (idx, item) in items.iter().enumerate().take(9) {
         let y_row = row_tops[idx];
@@ -313,44 +326,31 @@ fn main() {
         let is_occasional = item.group == IntervalGroup::Occasional;
 
         if matches!(idx, 1 | 2 | 3 | 7 | 8) {
-            let line_x = if is_occasional { MARGIN_X + 8 } else { MARGIN_X + 4 };
-            let line_w = INNER_W.saturating_sub(if is_occasional { 12 } else { 8 });
-            canvas.draw_dotted_hline(line_x, (y_row - 1) as usize, line_w, Ink::Black);
+            canvas.draw_dotted_hline(TEXT_PAD_X as usize, (y_row - 1) as usize, WIDTH - (TEXT_PAD_X as usize * 2), Ink::Black);
         } else if idx == 5 {
-            canvas.draw_dotted_hline(MARGIN_X + 10, (y_row - 1) as usize, INNER_W - 18, Ink::Red);
+            canvas.draw_dotted_hline(TEXT_PAD_X as usize, (y_row - 1) as usize, WIDTH - (TEXT_PAD_X as usize * 2), Ink::Red);
         }
 
+        let label = short_eink_label(&item.label);
         let text_ink = if is_followup { Ink::Red } else { Ink::Black };
-        let left_x = if is_followup {
-            (MARGIN_X + 11) as i32
-        } else if is_occasional {
-            (MARGIN_X + 9) as i32
-        } else {
-            (MARGIN_X + 5) as i32
-        };
-        let right_x = (WIDTH - MARGIN_X - 6) as i32;
-
-        let (font_px, line_px, label_w, date_w) = if is_followup {
-            (19u32, 25u32, Weight::BOLD, Weight::BOLD)
-        } else if is_occasional {
-            (18u32, 24u32, Weight::MEDIUM, Weight::SEMIBOLD)
-        } else {
-            (18u32, 24u32, Weight::SEMIBOLD, Weight::SEMIBOLD)
-        };
+        let use_halo = is_followup || is_occasional;
+        let label_weight = if is_followup { Weight::BOLD } else { Weight::SEMIBOLD };
+        let date_weight = if is_followup { Weight::BOLD } else { Weight::SEMIBOLD };
 
         draw_text(
             &mut canvas,
             &mut font_system,
             &mut swash_cache,
             family_name,
-            &item.label,
-            font_px,
-            line_px,
+            &label,
+            20,
+            26,
             y_row,
-            TextAlign::Left(left_x),
+            TextAlign::Left(TEXT_PAD_X),
             text_ink,
-            label_w,
+            label_weight,
             142,
+            use_halo,
         );
 
         draw_text(
@@ -358,14 +358,15 @@ fn main() {
             &mut font_system,
             &mut swash_cache,
             family_name,
-            &item.thai_display,
-            font_px,
-            line_px,
+            &item.thai_short,
+            20,
+            26,
             y_row,
-            TextAlign::Right(right_x),
+            TextAlign::Right(WIDTH as i32 - TEXT_PAD_X),
             text_ink,
-            date_w,
+            date_weight,
             142,
+            use_halo,
         );
     }
 
@@ -374,7 +375,7 @@ fn main() {
     }
     fs::write(out_path, canvas.to_bmp_bytes()).expect("Failed to write daily_note.bmp");
     println!(
-        "Generated bezel-safe {} E-Ink BMP {} ({}x{}) for {}",
+        "Generated full-bleed halftone {} E-Ink BMP {} ({}x{}) for {}",
         family_name, out_path, WIDTH, HEIGHT, header_date
     );
 }
