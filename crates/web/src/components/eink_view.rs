@@ -74,7 +74,7 @@ pub fn EinkView(
             <div class="controls-row" style="align-items: center; margin-bottom: 12px;">
                 <div>
                     <h2 class="card-title" style="margin: 0 0 2px;">"ภาพที่แสดงบนจอ E-Ink ปัจจุบัน"</h2>
-                    <div class="muted">"แสดงไฟล์ daily_note.bmp (400×300, 3 สี, ฟอนต์ IBM Plex Sans Thai ภาษาไทย)"</div>
+                    <div class="muted">"แสดงไฟล์ daily_note.bmp (400×300, 3 สี, ฟอนต์ Sarabun ExtraBold & Rounded Bold)"</div>
                 </div>
                 <div class="spacer"></div>
                 <button class="btn btn-sm" on:click=refresh_preview>
